@@ -376,7 +376,12 @@ fun HomeScreen(
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 120.dp),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            top = 8.dp,
+                            end = 16.dp,
+                            bottom = 190.dp,
+                        ),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         // Hero Banner
@@ -385,7 +390,6 @@ fun HomeScreen(
                                 totalPending = totalPending,
                                 totalDecks = activeDecksCount,
                                 onClick = onStatsClick,
-                                modifier = Modifier.padding(horizontal = 16.dp),
                             )
                         }
 
@@ -416,37 +420,32 @@ fun HomeScreen(
                                             if (isCollapsed) collapsedSections.remove(section.category)
                                             else collapsedSections.add(section.category)
                                         },
-                                        modifier = Modifier.padding(horizontal = 16.dp),
                                     )
                                 }
 
                                 if (!isCollapsed) {
                                     items(section.decks, key = { "deck-${it.deck.id}" }) { item ->
-                                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                                            HomeDeckRow(
-                                                item = item,
-                                                onDelete = { deckIdToDelete = item.deck.id },
-                                                onClick = { onDeckClick(item.deck.id) },
-                                                onExport = { onExportClick(item.deck.id) },
-                                                onManage = { onManageClick(item.deck.id) },
-                                                onCategory = { deckIdToCategorize = item.deck.id },
-                                            )
-                                        }
+                                        HomeDeckRow(
+                                            item = item,
+                                            onDelete = { deckIdToDelete = item.deck.id },
+                                            onClick = { onDeckClick(item.deck.id) },
+                                            onExport = { onExportClick(item.deck.id) },
+                                            onManage = { onManageClick(item.deck.id) },
+                                            onCategory = { deckIdToCategorize = item.deck.id },
+                                        )
                                     }
                                 }
                             }
                         } else {
                             items(pageDecks.sortedBy { it.deck.name.lowercase(Locale.ROOT) }, key = { "deck-${it.deck.id}" }) { item ->
-                                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                                    HomeDeckRow(
-                                        item = item,
-                                        onDelete = { deckIdToDelete = item.deck.id },
-                                        onClick = { onDeckClick(item.deck.id) },
-                                        onExport = { onExportClick(item.deck.id) },
-                                        onManage = { onManageClick(item.deck.id) },
-                                        onCategory = { deckIdToCategorize = item.deck.id },
-                                    )
-                                }
+                                HomeDeckRow(
+                                    item = item,
+                                    onDelete = { deckIdToDelete = item.deck.id },
+                                    onClick = { onDeckClick(item.deck.id) },
+                                    onExport = { onExportClick(item.deck.id) },
+                                    onManage = { onManageClick(item.deck.id) },
+                                    onCategory = { deckIdToCategorize = item.deck.id },
+                                )
                             }
                         }
                     }
