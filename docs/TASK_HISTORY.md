@@ -63,6 +63,7 @@ Cada tarefa foi enviada ao Codex como um prompt isolado, seguida de revisão do 
 | C4a | Tela de Estatísticas (StatsScreen) e Navegação | Implementação da StatsScreen inspirada no design Onyx dark (vidro translúcido .ox-glass, bordas finas .ox-rim e cantos de 18dp), HeroBanner clicável na HomeScreen com navegação integrada, grade 2x2 de métricas principais (revisados hoje, sequência, retenção e dominados), gráfico de barras semanal com coluna de hoje iluminada, distribuição do aprendizado (novos, em aprendizado e dominados), seletor de período e rastreamento local com StudyStatsTracker |
 | C4b | Barra de Avaliação SRS em Linha Única (StudyRatingButtons) | Conversão da grade 2x2 para linha única horizontal de 4 colunas com peso uniforme (weight 1f), cantos de 16dp, rótulo "De novo", micro-ícones inline de 12dp (Timer, Schedule, Update, Verified) e preservação estrita das cores de tema do projeto |
 | C4c | Passos Intraday e Intervalos Iniciais do SRS (Scheduler) | Atualização das regras do SRS para a fase inicial (De novo: 2 min, Difícil: 10 min, Bom: 15 min, Fácil: 4 d), formatação com espaçamento nos subtítulos dos botões de avaliação e testes unitários correspondentes |
+| C4e | Refatoração Visual do StudyCard (Altura Unificada, Foco Zen e Exemplo em Destaque) | Estabilização da altura com heightIn(min = 440.dp) e botão Mostrar resposta para eliminar saltos no flip, frente Foco Zen (34sp bold, waveform de áudio e dica ancorada) e container destacado para o exemplo contextual no verso |
 
 
 
