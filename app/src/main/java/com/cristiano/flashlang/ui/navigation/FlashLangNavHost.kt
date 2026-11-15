@@ -160,7 +160,12 @@ fun FlashLangNavHost(
             composable(Routes.BACKUP) {
                 val backupService = remember(database) { BackupService(RoomBackupDataStore(database)) }
                 val backupViewModel: BackupViewModel = viewModel(factory = BackupViewModel.Factory(backupService))
-                BackupScreen(backupViewModel, onBack = null)
+                BackupScreen(
+                    viewModel = backupViewModel,
+                    onBack = null,
+                    hazeState = hazeState,
+                    isGlassmorphismEnabled = isGlassmorphismEnabled,
+                )
             }
             composable(Routes.IMPORT) {
                 val importViewModel: ImportViewModel = viewModel(factory = ImportViewModel.Factory(repository))
@@ -182,6 +187,8 @@ fun FlashLangNavHost(
                     onOpenUserPrompt = { promptId -> navController.navigate("myPrompt/detail/$promptId") },
                     onCreateUserPrompt = { navController.navigate(Routes.NEW_USER_PROMPT) },
                     onEditUserPrompt = { promptId -> navController.navigate("myPrompt/edit/$promptId") },
+                    hazeState = hazeState,
+                    isGlassmorphismEnabled = isGlassmorphismEnabled,
                 )
             }
         composable(

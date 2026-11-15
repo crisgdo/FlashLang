@@ -71,13 +71,20 @@ import com.cristiano.flashlang.data.backup.BackupScope
 import com.cristiano.flashlang.data.backup.RestoreConflictChoice
 import com.cristiano.flashlang.data.exporter.createJsonShareChooser
 import com.cristiano.flashlang.data.exporter.writeShareableExport
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BackupScreen(viewModel: BackupViewModel, onBack: (() -> Unit)? = null) {
+fun BackupScreen(
+    viewModel: BackupViewModel,
+    onBack: (() -> Unit)? = null,
+    hazeState: HazeState? = null,
+    isGlassmorphismEnabled: Boolean = false,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -164,12 +171,21 @@ fun BackupScreen(viewModel: BackupViewModel, onBack: (() -> Unit)? = null) {
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
+        val scrollModifier = if (isGlassmorphismEnabled && hazeState != null) {
+            Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .hazeSource(state = hazeState)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 120.dp),
+        } else {
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+        }
+
+        Column(
+            modifier = scrollModifier
+                .padding(padding)
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 190.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // Bloco de Resumo (.hero com display:block)

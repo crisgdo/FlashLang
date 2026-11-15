@@ -149,9 +149,9 @@ fun FloatingBottomDock(
                 val inactiveTint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
 
                 val pillBgColor = if (isDark) {
-                    Color(0x33FAF7F6)
+                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.75f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)
                 }
 
                 val interactionSource = remember { MutableInteractionSource() }
@@ -160,6 +160,9 @@ fun FloatingBottomDock(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        .padding(vertical = 8.dp, horizontal = 4.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(if (isSelected) pillBgColor else Color.Transparent)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
@@ -175,29 +178,20 @@ fun FloatingBottomDock(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .width(58.dp)
-                                .height(32.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (isSelected) pillBgColor else Color.Transparent),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (isSelected) tab.activeIcon else tab.inactiveIcon,
-                                contentDescription = null,
-                                tint = if (isSelected) activeTint else inactiveTint,
-                                modifier = Modifier.size(23.dp),
-                            )
-                        }
+                        Icon(
+                            imageVector = if (isSelected) tab.activeIcon else tab.inactiveIcon,
+                            contentDescription = null,
+                            tint = if (isSelected) activeTint else inactiveTint,
+                            modifier = Modifier.size(22.dp),
+                        )
 
-                        Spacer(modifier = Modifier.height(3.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
 
                         Text(
                             text = tab.label,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 letterSpacing = 0.1.sp,
                             ),
                             color = if (isSelected) activeTint else inactiveTint,
