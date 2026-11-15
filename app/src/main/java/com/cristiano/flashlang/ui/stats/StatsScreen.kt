@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,11 +58,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-private val OnyxGlassColor = Color(0xFF131622)
-private val OnyxSlotColor = Color(0xFF1B1F2F)
-private val ColorNovos = Color(0xFF38BDF8)
-private val ColorEmAprendizado = Color(0xFFFBBF24)
-private val ColorDominados = Color(0xFF4ADE80)
+private val ColorNovosDark = Color(0xFF38BDF8)
+private val ColorNovosLight = Color(0xFF0284C7)
+private val ColorEmAprendizadoDark = Color(0xFFFBBF24)
+private val ColorEmAprendizadoLight = Color(0xFFD97706)
+private val ColorDominadosDark = Color(0xFF4ADE80)
+private val ColorDominadosLight = Color(0xFF16A34A)
 
 @Composable
 fun StatsScreen(
@@ -178,6 +180,7 @@ private fun StatsTopAppBar(
         Spacer(Modifier.height(6.dp))
 
         // Seletor de período no estilo .ox-chips
+        val isDark = isSystemInDarkTheme()
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
@@ -185,19 +188,19 @@ private fun StatsTopAppBar(
             StatsPeriod.entries.forEach { period ->
                 val isSelected = period == selectedPeriod
                 val chipBg = if (isSelected) {
-                    MaterialTheme.colorScheme.primaryContainer
+                    MaterialTheme.colorScheme.primary
                 } else {
-                    OnyxGlassColor
+                    MaterialTheme.colorScheme.surfaceContainer
                 }
                 val chipTextColor = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 val chipBorder = if (isSelected) {
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                    null
                 } else {
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.6f))
                 }
 
                 Surface(
@@ -215,7 +218,7 @@ private fun StatsTopAppBar(
                             text = period.label,
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontSize = 13.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             ),
                             color = chipTextColor,
                         )
@@ -233,6 +236,11 @@ private fun KeyMetricsGrid(
     retentionRate: Int,
     masteredCount: Int,
 ) {
+    val isDark = isSystemInDarkTheme()
+    val colorNovos = if (isDark) ColorNovosDark else ColorNovosLight
+    val colorDominados = if (isDark) ColorDominadosDark else ColorDominadosLight
+    val colorStreak = if (isDark) Color(0xFFF97316) else Color(0xFFEA580C)
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -251,7 +259,7 @@ private fun KeyMetricsGrid(
                 value = "$streakDays ${if (streakDays == 1) "dia" else "dias"}",
                 caption = "dias seguidos",
                 icon = Icons.Outlined.Whatshot,
-                accentColor = Color(0xFFF97316), // Laranja suave
+                accentColor = colorStreak,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -264,7 +272,7 @@ private fun KeyMetricsGrid(
                 value = "$retentionRate%",
                 caption = "taxa de acerto",
                 icon = Icons.AutoMirrored.Outlined.TrendingUp,
-                accentColor = ColorNovos,
+                accentColor = colorNovos,
                 modifier = Modifier.weight(1f),
             )
             MetricCard(
@@ -272,7 +280,7 @@ private fun KeyMetricsGrid(
                 value = masteredCount.toString(),
                 caption = "intervalo ≥ 21d",
                 icon = Icons.Outlined.Verified,
-                accentColor = ColorDominados,
+                accentColor = colorDominados,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -288,10 +296,11 @@ private fun MetricCard(
     accentColor: Color,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = isSystemInDarkTheme()
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = OnyxGlassColor,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.6f)),
         modifier = modifier,
     ) {
         Column(
@@ -310,12 +319,12 @@ private fun MetricCard(
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.05.sp,
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = accentColor.copy(alpha = 0.9f),
+                    tint = accentColor.copy(alpha = 0.95f),
                     modifier = Modifier.size(17.dp),
                 )
             }
@@ -337,7 +346,7 @@ private fun MetricCard(
             Text(
                 text = caption,
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                color = MaterialTheme.colorScheme.outline,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -349,10 +358,11 @@ private fun WeeklyBarChartCard(
     totalPeriodReviews: Int,
     period: StatsPeriod,
 ) {
+    val isDark = isSystemInDarkTheme()
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = OnyxGlassColor,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.6f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -407,6 +417,7 @@ private fun WeeklyBarColumn(
     bar: DailyBarData,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = isSystemInDarkTheme()
     val animatedHeightRatio by animateFloatAsState(
         targetValue = bar.heightRatio,
         animationSpec = tween(durationMillis = 400),
@@ -425,7 +436,7 @@ private fun WeeklyBarColumn(
                 fontSize = 10.sp,
                 fontWeight = if (bar.isToday) FontWeight.Bold else FontWeight.Normal,
             ),
-            color = if (bar.isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+            color = if (bar.isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             textAlign = TextAlign.Center,
         )
 
@@ -437,7 +448,7 @@ private fun WeeklyBarColumn(
                 .width(20.dp)
                 .height(96.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .background(OnyxSlotColor),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.BottomCenter,
         ) {
             if (animatedHeightRatio > 0f) {
@@ -451,8 +462,8 @@ private fun WeeklyBarColumn(
                 } else {
                     Brush.verticalGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+                            MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.5f else 0.45f),
+                            MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.3f else 0.25f),
                         ),
                     )
                 }
@@ -492,10 +503,15 @@ private fun LearningDistributionCard(
     learningPercentage: Int,
     masteredPercentage: Int,
 ) {
+    val isDark = isSystemInDarkTheme()
+    val colorNovos = if (isDark) ColorNovosDark else ColorNovosLight
+    val colorEmAprendizado = if (isDark) ColorEmAprendizadoDark else ColorEmAprendizadoLight
+    val colorDominados = if (isDark) ColorDominadosDark else ColorDominadosLight
+
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = OnyxGlassColor,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.6f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -525,14 +541,14 @@ private fun LearningDistributionCard(
                         .fillMaxWidth()
                         .height(14.dp)
                         .clip(RoundedCornerShape(7.dp))
-                        .background(OnyxSlotColor),
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 ) {
                     if (newPercentage > 0) {
                         Box(
                             modifier = Modifier
                                 .weight(newPercentage.toFloat())
                                 .fillMaxHeight()
-                                .background(ColorNovos),
+                                .background(colorNovos),
                         )
                     }
                     if (learningPercentage > 0) {
@@ -540,7 +556,7 @@ private fun LearningDistributionCard(
                             modifier = Modifier
                                 .weight(learningPercentage.toFloat())
                                 .fillMaxHeight()
-                                .background(ColorEmAprendizado),
+                                .background(colorEmAprendizado),
                         )
                     }
                     if (masteredPercentage > 0) {
@@ -548,7 +564,7 @@ private fun LearningDistributionCard(
                             modifier = Modifier
                                 .weight(masteredPercentage.toFloat())
                                 .fillMaxHeight()
-                                .background(ColorDominados),
+                                .background(colorDominados),
                         )
                     }
                 }
@@ -558,7 +574,7 @@ private fun LearningDistributionCard(
                         .fillMaxWidth()
                         .height(14.dp)
                         .clip(RoundedCornerShape(7.dp))
-                        .background(OnyxSlotColor),
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 )
             }
 
@@ -567,19 +583,19 @@ private fun LearningDistributionCard(
             // Legenda das categorias
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DistributionLegendItem(
-                    color = ColorNovos,
+                    color = colorNovos,
                     label = "Novos",
                     count = newCount,
                     percentage = newPercentage,
                 )
                 DistributionLegendItem(
-                    color = ColorEmAprendizado,
+                    color = colorEmAprendizado,
                     label = "Em aprendizado",
                     count = learningCount,
                     percentage = learningPercentage,
                 )
                 DistributionLegendItem(
-                    color = ColorDominados,
+                    color = colorDominados,
                     label = "Dominados",
                     count = masteredCount,
                     percentage = masteredPercentage,
@@ -591,7 +607,8 @@ private fun LearningDistributionCard(
             // Caixa explicativa pedagógica (SM-2)
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = OnyxSlotColor.copy(alpha = 0.55f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.45f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(

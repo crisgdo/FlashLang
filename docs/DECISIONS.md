@@ -96,6 +96,7 @@ App Android pessoal de flashcards para inglês e espanhol. O usuário gera baral
 - Linhas de chips e botões usam `FlowRow` (nunca `Row` sem quebra) para não espremer o conteúdo com fonte maior.
 - Respeitar os insets da barra de status e da barra de navegação em todas as telas.
 - Ações destrutivas sempre com confirmação.
+- **Badges de Instrução e Notas do StudyCard:** Textos de orientação ao usuário ("Toque no cartão para revelar a resposta", "Repita em voz alta...") e dicas adicionais (`card.note`) são encapsulados em containers `Surface` dedicados (`StudyCardInstructionBadge` e `StudyCardNoteBadge`) com cantos de 12dp, fundo `surfaceContainer` e borda sutil de 1dp (`outlineVariant` 25%), garantindo contraste refinado e consistência visual sobre qualquer fundo do card.
 
 ## 11. Release e segurança
 
