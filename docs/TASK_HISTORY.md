@@ -72,6 +72,7 @@ Cada tarefa foi enviada ao Codex como um prompt isolado, seguida de revisão do 
 | C4k | FloatingBottomDock: Superfície Densa e Scrim Fade na Base | Calibração da opacidade do Dock para 95%~96% (#F2141416 no escuro / #F5FFFFFF no claro) com contorno .ox-rim e adição de gradiente suave de 110dp (scrim fade) na base da HomeScreen sem bloquear eventos de toque |
 | C4l | Glassmorphism com Haze, Preferências e Configurações | Integração da biblioteca Haze (1.3.1) para backdrop blur em tempo real no FloatingBottomDock, persistência reativa com AppSettingsPreferences (ativo por padrão no Android 12+), diálogo de configurações no menu ⋮ da HomeScreen com switch M3 e alternância suave entre o modo blur e superfície densa |
 | C4m | HomeScreen: Preenchimento Inferior do LazyColumn (190dp) | Aumento do contentPadding inferior do LazyColumn para 190dp (folga livre de 38dp acima do Extended FAB), unificação dos recuos laterais de 16dp e garantia de toque desobstruído no menu ⋮ do último baralho |
+| C4n | HeroBanner: Implementação da Opção 1 (Hero Glow) | Destaque do cartão de revisões com gradiente radial no canto superior direito, borda iluminada em laranja neon (escuro) e pêssego aquecido (claro), tag em caixa alta e contador em 34sp Archivo ExtraBold |
 
 
 

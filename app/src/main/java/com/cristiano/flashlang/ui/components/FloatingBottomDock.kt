@@ -93,7 +93,7 @@ fun FloatingBottomDock(
     val isDark = isSystemInDarkTheme()
 
     val containerColor = if (isDark) {
-        Color(0xF2141416) // ~95% opacidade
+        Color(0xF808080A) // ~97% de opacidade em preto profundo
     } else {
         Color(0xF5FFFFFF) // ~96% opacidade
     }
@@ -119,7 +119,7 @@ fun FloatingBottomDock(
         baseModifier.hazeChild(
             state = hazeState,
             style = HazeDefaults.style(
-                backgroundColor = if (isDark) Color(0x99141416) else Color(0xB3FFFFFF),
+                backgroundColor = if (isDark) Color(0xD908080A) else Color(0xB3FFFFFF),
                 blurRadius = 24.dp,
                 noiseFactor = 0.05f,
             ),
@@ -149,7 +149,7 @@ fun FloatingBottomDock(
                 val inactiveTint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
 
                 val pillBgColor = if (isDark) {
-                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f)
+                    Color(0x33FAF7F6)
                 } else {
                     MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
                 }
