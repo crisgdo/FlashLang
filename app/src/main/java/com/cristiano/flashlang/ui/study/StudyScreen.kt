@@ -1821,14 +1821,19 @@ private fun ClozeSentenceText(
         return
     }
 
-    val termMeasurement = remember(term, style) {
+    val termStyle = remember(style) {
+        style.copy(
+            fontWeight = FontWeight.Bold,
+        )
+    }
+    val termMeasurement = remember(term, termStyle) {
         textMeasurer.measure(
             text = term,
-            style = style.copy(fontWeight = FontWeight.Bold),
+            style = termStyle,
         )
     }
     val termWidthDp = with(density) { termMeasurement.size.width.toDp() }
-    val gapWidthDp = minOf(300.dp, maxOf(48.dp, termWidthDp + 16.dp))
+    val gapWidthDp = minOf(320.dp, maxOf(56.dp, termWidthDp + 24.dp))
     val gapWidthSp = with(density) { gapWidthDp.toSp() }
     val gapHeightSp = with(density) { 24.dp.toSp() }
 
@@ -1849,7 +1854,7 @@ private fun ClozeSentenceText(
     val cyanLineColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
     val revealedTextColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
 
-    val inlineContent = remember(gapWidthSp, gapHeightSp, isRevealed, isDark, term) {
+    val inlineContent = remember(gapWidthSp, gapHeightSp, isRevealed, isDark, term, termStyle) {
         mapOf(
             inlineContentId to InlineTextContent(
                 Placeholder(
@@ -1873,16 +1878,17 @@ private fun ClozeSentenceText(
                                 strokeWidth = strokeWidth,
                             )
                         }
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isRevealed) {
                         Text(
                             text = term,
-                            style = style.copy(
-                                fontWeight = FontWeight.Bold,
+                            style = termStyle.copy(
                                 color = revealedTextColor,
                             ),
+                            textAlign = TextAlign.Center,
+                            softWrap = false,
                             maxLines = 1,
                         )
                     }
