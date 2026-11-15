@@ -47,15 +47,15 @@ fun formatPredictedInterval(
     now: Long = System.currentTimeMillis(),
 ): String {
     if (rating == ReviewRating.AGAIN) {
-        return "10m"
+        return "2 min"
     }
 
-    if (card.repetitions == 0) {
+    if (!Scheduler.isGraduated(card.intervalDays)) {
         return when (rating) {
-            ReviewRating.AGAIN -> "10m"
-            ReviewRating.HARD -> "1d"
-            ReviewRating.GOOD -> "2d"
-            ReviewRating.EASY -> "4d"
+            ReviewRating.AGAIN -> "2 min"
+            ReviewRating.HARD -> "10 min"
+            ReviewRating.GOOD -> "15 min"
+            ReviewRating.EASY -> "4 d"
         }
     }
 
@@ -66,27 +66,25 @@ fun formatPredictedInterval(
         dueAt = card.dueAt,
     )
     val next = Scheduler.review(current, rating, now)
-    return formatIntervalDays(next.intervalDays)
+    return if (next.intervalDays == 0) {
+        val diffMinutes = ((next.dueAt - now) / 60_000L).coerceAtLeast(1)
+        "$diffMinutes min"
+    } else {
+        formatIntervalDays(next.intervalDays)
+    }
 }
 
 fun formatIntervalDays(days: Int): String {
     return when {
-        days <= 1 -> "1d"
-        days < 30 -> "${days}d"
-        days < 365 -> "${(days / 30.0).roundToInt().coerceAtLeast(1)}m"
-        else -> "${(days / 365.0).roundToInt().coerceAtLeast(1)}a"
+        days <= 1 -> "1 d"
+        days < 30 -> "$days d"
+        days < 365 -> "${(days / 30.0).roundToInt().coerceAtLeast(1)} m"
+        else -> "${(days / 365.0).roundToInt().coerceAtLeast(1)} a"
     }
 }
 
 fun formatRatingSubtitle(card: FlashCard, rating: ReviewRating): String {
-    val interval = formatPredictedInterval(card, rating)
-    return when {
-        rating == ReviewRating.AGAIN -> "10 min"
-        interval.endsWith("d") -> "${interval.dropLast(1)} d"
-        interval.endsWith("m") -> "${interval.dropLast(1)} m"
-        interval.endsWith("a") -> "${interval.dropLast(1)} a"
-        else -> interval
-    }
+    return formatPredictedInterval(card, rating)
 }
 
 @Composable

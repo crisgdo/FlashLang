@@ -61,6 +61,7 @@ Cada tarefa foi enviada ao Codex como um prompt isolado, seguida de revisão do 
 | C2k | Bottom Sheet de Escolha de Voz TTS (StudyScreen) | Substituição do diálogo clássico pelo ModalBottomSheet oficial (.sheet de cantos 24dp, .grab de 36dp, lista de vozes com radio buttons customizados de 20dp, ação Testar à direita, expansão + X vozes e botão Fechar tonal de 14dp) |
 | C3f | Navegação por Deslize Horizontal nas Categorias (HomeScreen) | Integração do HorizontalPager sincronizado bidirecionalmente com os chips de categoria, suporte dinâmico a novas categorias e HeroBanner contextual por aba |
 | C4a | Tela de Estatísticas (StatsScreen) e Navegação | Implementação da StatsScreen inspirada no design Onyx dark (vidro translúcido .ox-glass, bordas finas .ox-rim e cantos de 18dp), HeroBanner clicável na HomeScreen com navegação integrada, grade 2x2 de métricas principais (revisados hoje, sequência, retenção e dominados), gráfico de barras semanal com coluna de hoje iluminada, distribuição do aprendizado (novos, em aprendizado e dominados), seletor de período e rastreamento local com StudyStatsTracker |
+| C4b | Barra de Avaliação SRS em Linha Única (StudyRatingButtons) | Conversão da grade 2x2 para linha única horizontal de 4 colunas com peso uniforme (weight 1f), cantos de 16dp, rótulo "De novo", micro-ícones inline de 12dp (Timer, Schedule, Update, Verified) e preservação estrita das cores de tema do projeto |
 
 
 

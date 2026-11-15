@@ -12,17 +12,60 @@ data class CardScheduleState(
 )
 
 object Scheduler {
-    private const val MIN_EASE_FACTOR = 1.3
-    private const val DAY_MILLIS = 24L * 60 * 60 * 1000
-    private const val TEN_MINUTES_MILLIS = 10L * 60 * 1000
+    const val MIN_EASE_FACTOR = 1.3
+    const val GRADUATION_INTERVAL_DAYS = 4
+    const val TWO_MINUTES_MILLIS = 2L * 60 * 1000
+    const val TEN_MINUTES_MILLIS = 10L * 60 * 1000
+    const val FIFTEEN_MINUTES_MILLIS = 15L * 60 * 1000
+    const val DAY_MILLIS = 24L * 60 * 60 * 1000
+
+    fun isGraduated(intervalDays: Int): Boolean = intervalDays >= GRADUATION_INTERVAL_DAYS
 
     fun review(current: CardScheduleState, rating: ReviewRating, now: Long): CardScheduleState {
-        val result = when (rating) {
+        if (rating == ReviewRating.AGAIN) {
+            return CardScheduleState(
+                easeFactor = (current.easeFactor - 0.2).coerceAtLeast(MIN_EASE_FACTOR),
+                intervalDays = 0,
+                repetitions = 0,
+                dueAt = now + TWO_MINUTES_MILLIS,
+            )
+        }
+
+        if (!isGraduated(current.intervalDays)) {
+            return when (rating) {
+                ReviewRating.AGAIN -> CardScheduleState(
+                    easeFactor = (current.easeFactor - 0.2).coerceAtLeast(MIN_EASE_FACTOR),
+                    intervalDays = 0,
+                    repetitions = 0,
+                    dueAt = now + TWO_MINUTES_MILLIS,
+                )
+                ReviewRating.HARD -> CardScheduleState(
+                    easeFactor = (current.easeFactor - 0.15).coerceAtLeast(MIN_EASE_FACTOR),
+                    intervalDays = 0,
+                    repetitions = 0,
+                    dueAt = now + TEN_MINUTES_MILLIS,
+                )
+                ReviewRating.GOOD -> CardScheduleState(
+                    easeFactor = current.easeFactor,
+                    intervalDays = 0,
+                    repetitions = current.repetitions + 1,
+                    dueAt = now + FIFTEEN_MINUTES_MILLIS,
+                )
+                ReviewRating.EASY -> CardScheduleState(
+                    easeFactor = current.easeFactor + 0.15,
+                    intervalDays = GRADUATION_INTERVAL_DAYS,
+                    repetitions = current.repetitions + 1,
+                    dueAt = now + GRADUATION_INTERVAL_DAYS * DAY_MILLIS,
+                )
+            }
+        }
+
+        return when (rating) {
             ReviewRating.AGAIN -> CardScheduleState(
                 easeFactor = (current.easeFactor - 0.2).coerceAtLeast(MIN_EASE_FACTOR),
                 intervalDays = 0,
                 repetitions = 0,
-                dueAt = now + TEN_MINUTES_MILLIS,
+                dueAt = now + TWO_MINUTES_MILLIS,
             )
             ReviewRating.HARD -> {
                 val interval = (current.intervalDays * 1.2).roundToInt().coerceAtLeast(1)
@@ -33,22 +76,24 @@ object Scheduler {
                     dueAt = now + interval * DAY_MILLIS,
                 )
             }
-            ReviewRating.GOOD, ReviewRating.EASY -> {
-                val baseInterval = when (current.repetitions) {
-                    0 -> 1.0
-                    1 -> 3.0
-                    else -> current.intervalDays * current.easeFactor
-                }
-                val interval = (baseInterval * if (rating == ReviewRating.EASY) 1.3 else 1.0)
-                    .roundToInt().coerceAtLeast(1)
+            ReviewRating.GOOD -> {
+                val interval = (current.intervalDays * current.easeFactor).roundToInt().coerceAtLeast(1)
                 CardScheduleState(
-                    easeFactor = if (rating == ReviewRating.EASY) current.easeFactor + 0.15 else current.easeFactor,
+                    easeFactor = current.easeFactor,
+                    intervalDays = interval,
+                    repetitions = current.repetitions + 1,
+                    dueAt = now + interval * DAY_MILLIS,
+                )
+            }
+            ReviewRating.EASY -> {
+                val interval = (current.intervalDays * current.easeFactor * 1.3).roundToInt().coerceAtLeast(GRADUATION_INTERVAL_DAYS)
+                CardScheduleState(
+                    easeFactor = current.easeFactor + 0.15,
                     intervalDays = interval,
                     repetitions = current.repetitions + 1,
                     dueAt = now + interval * DAY_MILLIS,
                 )
             }
         }
-        return result
     }
 }
