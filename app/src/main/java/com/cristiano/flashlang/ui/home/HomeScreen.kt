@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -1292,34 +1293,155 @@ private fun CategoryManagerDialog(
     onRename: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Gerenciar categorias") },
-        text = {
-            if (categories.isEmpty()) {
-                Text("Ainda não há categorias.")
-            } else {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    categories.forEach { categoryCount ->
-                        val category = categoryCount.category.orEmpty()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(category, style = MaterialTheme.typography.titleSmall)
-                                Text("${categoryCount.deckCount} baralhos", style = MaterialTheme.typography.bodySmall)
-                            }
-                            IconButton(onClick = { onRename(category) }) {
-                                Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = "Renomear $category")
-                            }
-                            IconButton(onClick = { onDelete(category) }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = "Excluir $category")
+    val isDark = isSystemInDarkTheme()
+    val containerColor = if (isDark) Color(0xFF201F22) else Color.White
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.55f)
+    val validCategories = remember(categories) {
+        categories.filter { !it.category.isNullOrBlank() }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = containerColor,
+            border = BorderStroke(1.dp, borderColor),
+            modifier = Modifier.fillMaxWidth(),
+            shadowElevation = 16.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = "Gerenciar categorias",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = ArchivoFontFamily,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+
+                if (validCategories.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Nenhuma categoria criada ainda.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 380.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        validCategories.forEach { categoryCount ->
+                            val category = categoryCount.category.orEmpty()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Folder,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = category,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    val countText = "${categoryCount.deckCount} ${if (categoryCount.deckCount == 1) "baralho" else "baralhos"}"
+                                    Text(
+                                        text = countText,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Normal,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = { onRename(category) },
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Edit,
+                                        contentDescription = "Renomear $category",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onDelete(category) },
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Delete,
+                                        contentDescription = "Excluir $category",
+                                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
                         }
                     }
                 }
+
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                ) {
+                    Text(
+                        text = "Concluído",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                        ),
+                    )
+                }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
-    )
+        }
+    }
 }
 
 @Composable

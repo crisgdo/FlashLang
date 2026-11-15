@@ -11,6 +11,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,20 +74,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -1139,15 +1149,10 @@ private fun StudyCard(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Text(
-                                clozeAnnotatedText(
-                                    card.example,
-                                    "___",
-                                    MaterialTheme.colorScheme.primary,
-                                    highlightedFontSize = MaterialTheme.typography.headlineSmall.fontSize,
-                                ),
-                                style = MaterialTheme.typography.bodyLarge,
-                                textAlign = TextAlign.Center,
+                            ClozeSentenceText(
+                                sentence = card.example,
+                                term = card.term,
+                                isRevealed = false,
                             )
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
@@ -1221,15 +1226,10 @@ private fun StudyCard(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text(
-                                    clozeAnnotatedText(
-                                        fullExample,
-                                        card.term,
-                                        MaterialTheme.colorScheme.primary,
-                                        startOverride = card.example.indexOf("___").takeIf { it >= 0 },
-                                    ),
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    textAlign = TextAlign.Center,
+                                ClozeSentenceText(
+                                    sentence = card.example,
+                                    term = card.term,
+                                    isRevealed = true,
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
@@ -1787,23 +1787,117 @@ private fun StudyCard(
     }
 }
 
-private fun clozeAnnotatedText(
-    text: String,
-    highlighted: String,
-    color: androidx.compose.ui.graphics.Color,
-    startOverride: Int? = null,
-    highlightedFontSize: TextUnit = TextUnit.Unspecified,
-): AnnotatedString {
-    val start = startOverride ?: text.indexOf(highlighted, ignoreCase = true)
-    if (start < 0) return AnnotatedString(text)
-    val end = start + highlighted.length
-    return buildAnnotatedString {
-        append(text.substring(0, start))
-        withStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold, fontSize = highlightedFontSize)) {
-            append(text.substring(start, end))
+@Composable
+private fun ClozeSentenceText(
+    sentence: String,
+    term: String,
+    isRevealed: Boolean,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleLarge.copy(
+        fontSize = 20.sp,
+        lineHeight = 28.sp,
+        fontWeight = FontWeight.Normal,
+    ),
+    textAlign: TextAlign = TextAlign.Center,
+) {
+    val isDark = isSystemInDarkTheme()
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+
+    val gapIndex = sentence.indexOf("___")
+    val hasGap = gapIndex >= 0 || sentence.contains(term, ignoreCase = true)
+
+    val (prefix, suffix) = when {
+        gapIndex >= 0 -> sentence.substring(0, gapIndex) to sentence.substring(gapIndex + 3)
+        sentence.contains(term, ignoreCase = true) -> {
+            val idx = sentence.indexOf(term, ignoreCase = true)
+            sentence.substring(0, idx) to sentence.substring(idx + term.length)
         }
-        append(text.substring(end))
+        else -> sentence to ""
     }
+
+    if (!hasGap) {
+        Text(text = sentence, style = style, textAlign = textAlign, modifier = modifier)
+        return
+    }
+
+    val termMeasurement = remember(term, style) {
+        textMeasurer.measure(
+            text = term,
+            style = style.copy(fontWeight = FontWeight.Bold),
+        )
+    }
+    val termWidthDp = with(density) { termMeasurement.size.width.toDp() }
+    val gapWidthDp = minOf(300.dp, maxOf(48.dp, termWidthDp + 16.dp))
+    val gapWidthSp = with(density) { gapWidthDp.toSp() }
+    val gapHeightSp = with(density) { 24.dp.toSp() }
+
+    val inlineContentId = "cloze_gap"
+    val annotatedText = remember(prefix, suffix, isRevealed, term) {
+        buildAnnotatedString {
+            append(prefix)
+            appendInlineContent(
+                id = inlineContentId,
+                alternateText = if (isRevealed) term else "lacuna",
+            )
+            append(suffix)
+        }
+    }
+
+    val hiddenBgColor = if (isDark) Color(0xFF164E63) else Color(0xFFBAE6FD)
+    val revealedBgColor = if (isDark) Color(0x2638BDF8) else Color(0x1F0284C7)
+    val cyanLineColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val revealedTextColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+
+    val inlineContent = remember(gapWidthSp, gapHeightSp, isRevealed, isDark, term) {
+        mapOf(
+            inlineContentId to InlineTextContent(
+                Placeholder(
+                    width = gapWidthSp,
+                    height = gapHeightSp,
+                    placeholderVerticalAlign = PlaceholderVerticalAlign.Center,
+                )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(if (isRevealed) revealedBgColor else hiddenBgColor)
+                        .drawWithContent {
+                            drawContent()
+                            val strokeWidth = 2.dp.toPx()
+                            drawLine(
+                                color = cyanLineColor,
+                                start = Offset(0f, size.height - strokeWidth / 2f),
+                                end = Offset(size.width, size.height - strokeWidth / 2f),
+                                strokeWidth = strokeWidth,
+                            )
+                        }
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isRevealed) {
+                        Text(
+                            text = term,
+                            style = style.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = revealedTextColor,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        )
+    }
+
+    Text(
+        text = annotatedText,
+        inlineContent = inlineContent,
+        style = style,
+        textAlign = textAlign,
+        modifier = modifier,
+    )
 }
 
 private const val VOICE_UNAVAILABLE_MESSAGE =

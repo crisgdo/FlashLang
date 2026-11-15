@@ -75,7 +75,8 @@ Cada tarefa foi enviada ao Codex como um prompt isolado, seguida de revisão do 
 | C4n | HeroBanner: Implementação da Opção 1 (Hero Glow) | Destaque do cartão de revisões com gradiente radial no canto superior direito, borda iluminada em laranja neon (escuro) e pêssego aquecido (claro), tag em caixa alta e contador em 34sp Archivo ExtraBold |
 | C4o | FloatingBottomDock: Escurecimento do Container para Preto Profundo | Calibração do fundo no tema escuro para preto Onyx profundo (0xD908080A com blur e 0xF808080A no fallback), refinamento do contraste da pílula da aba ativa (0x33FAF7F6) e preservação do modo claro |
 | C4p | HazeState Compartilhado, Cards de Prompts e Dock em Cápsula | Extensão do backdrop blur (Haze) para PromptsScreen e BackupScreen com contentPadding de 195dp, redesign dos cards de prompts alinhados ao padrão HomeDeckRow (bloco 44x44dp com AutoAwesome) e indicador em cápsula unificada (ícone + texto) no FloatingBottomDock |
-
+| C4q | Redesign de Configurações e Unificação de FABs em Pílula (999dp) | Reconstrução do SettingsDialog (.dialog com cantos 28dp, ícone BlurOn 38x38dp e botão Concluído em pílula) e padronização de todos os Extended FABs do app (Importar, Criar prompt e Estudar) em RoundedCornerShape(999.dp) |
+| C4r | Estilização Visual de Lacunas (Cloze) e Redesign de Categorias | Composable ClozeSentenceText com InlineTextContent, bloco azul petróleo #164E63 com sublinhado neon ciano #38BDF8 e largura proporcional estável (zero layout shift); correção do bug de categoria vazia e redesign do CategoryManagerDialog (.dialog com cantos de 28dp, ícones de pasta 36x36dp e botão Concluído em pílula 999dp) |
 
 
 Documentação: `README.md` atualizado até a Tarefa 26 (não menciona ainda o Backup).
