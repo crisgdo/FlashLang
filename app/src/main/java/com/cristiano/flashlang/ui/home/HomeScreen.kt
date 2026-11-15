@@ -291,12 +291,15 @@ fun HomeScreen(
                 )
             }
         } else {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
             ) {
-                // Chips de Filtro fixos no topo
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    // Chips de Filtro fixos no topo
                 LazyRow(
                     state = chipListState,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
@@ -407,6 +410,24 @@ fun HomeScreen(
                         }
                     }
                 }
+            }
+
+            // Gradiente de desvanecimento na base (scrim fade) atrás da barra flutuante
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(110.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    MaterialTheme.colorScheme.background.copy(alpha = 0.75f),
+                                    MaterialTheme.colorScheme.background,
+                                ),
+                            ),
+                        ),
+                )
             }
         }
     }

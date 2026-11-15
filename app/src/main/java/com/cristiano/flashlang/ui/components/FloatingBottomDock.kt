@@ -86,13 +86,13 @@ fun FloatingBottomDock(
     val isDark = isSystemInDarkTheme()
 
     val containerColor = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.75f)
+        Color(0xF2141416) // ~95% opacidade
     } else {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+        Color(0xF5FFFFFF) // ~96% opacidade
     }
 
     val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
-        alpha = if (isDark) 0.25f else 0.45f,
+        alpha = if (isDark) 0.35f else 0.55f,
     )
 
     Surface(

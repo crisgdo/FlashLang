@@ -103,6 +103,7 @@ App Android pessoal de flashcards para inglês e espanhol. O usuário gera baral
 
 
 
+
 ## 11. Release e segurança
 
 - Keystore (`.jks`) e senhas **fora** da pasta do projeto e fora do Git. Assinar pelo assistente do Android Studio (Generate Signed App Bundle / APK).
