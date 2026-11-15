@@ -1,52 +1,68 @@
 package com.cristiano.flashlang.ui.navigation
 
 import android.widget.Toast
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.NavType
 import androidx.navigation.navArgument
-import com.cristiano.flashlang.data.repository.DeckRepository
-import com.cristiano.flashlang.data.repository.UserPromptRepository
-import com.cristiano.flashlang.data.local.AppDatabase
 import com.cristiano.flashlang.data.backup.BackupService
 import com.cristiano.flashlang.data.backup.RoomBackupDataStore
-import com.cristiano.flashlang.data.model.UserPrompt
 import com.cristiano.flashlang.data.exporter.DeckExporter
-import com.cristiano.flashlang.data.exporter.writeShareableExport
 import com.cristiano.flashlang.data.exporter.createJsonShareChooser
-import com.cristiano.flashlang.ui.home.HomeScreen
-import com.cristiano.flashlang.ui.home.HomeViewModel
-import com.cristiano.flashlang.ui.backup.BackupScreen
-import com.cristiano.flashlang.ui.backup.BackupViewModel
-import com.cristiano.flashlang.ui.importdeck.ImportScreen
-import com.cristiano.flashlang.ui.importdeck.ImportViewModel
-import com.cristiano.flashlang.ui.study.StudyScreen
-import com.cristiano.flashlang.ui.study.StudyViewModel
-import com.cristiano.flashlang.ui.manage.ManageCardsScreen
-import com.cristiano.flashlang.ui.manage.ManageCardsViewModel
-import com.cristiano.flashlang.ui.manage.CardEditorScreen
-import com.cristiano.flashlang.ui.manage.CardEditorViewModel
+import com.cristiano.flashlang.data.exporter.writeShareableExport
+import com.cristiano.flashlang.data.local.AppDatabase
+import com.cristiano.flashlang.data.model.UserPrompt
 import com.cristiano.flashlang.data.prompts.PromptTemplates
 import com.cristiano.flashlang.data.prompts.toPromptTemplate
-import com.cristiano.flashlang.ui.prompts.PromptsScreen
+import com.cristiano.flashlang.data.repository.DeckRepository
+import com.cristiano.flashlang.data.repository.UserPromptRepository
+import com.cristiano.flashlang.data.stats.StudyStatsTracker
+import com.cristiano.flashlang.ui.backup.BackupScreen
+import com.cristiano.flashlang.ui.backup.BackupViewModel
+import com.cristiano.flashlang.ui.components.FloatingBottomDock
+import com.cristiano.flashlang.ui.home.HomeScreen
+import com.cristiano.flashlang.ui.home.HomeViewModel
+import com.cristiano.flashlang.ui.importdeck.ImportScreen
+import com.cristiano.flashlang.ui.importdeck.ImportViewModel
+import com.cristiano.flashlang.ui.manage.CardEditorScreen
+import com.cristiano.flashlang.ui.manage.CardEditorViewModel
+import com.cristiano.flashlang.ui.manage.ManageCardsScreen
+import com.cristiano.flashlang.ui.manage.ManageCardsViewModel
 import com.cristiano.flashlang.ui.prompts.PromptDetailScreen
+import com.cristiano.flashlang.ui.prompts.PromptsScreen
 import com.cristiano.flashlang.ui.prompts.UserPromptEditorScreen
 import com.cristiano.flashlang.ui.prompts.UserPromptsViewModel
-import com.cristiano.flashlang.data.stats.StudyStatsTracker
 import com.cristiano.flashlang.ui.stats.StatsScreen
 import com.cristiano.flashlang.ui.stats.StatsViewModel
+import com.cristiano.flashlang.ui.study.StudyScreen
+import com.cristiano.flashlang.ui.study.StudyViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,75 +89,85 @@ fun FlashLangNavHost(
     database: AppDatabase,
     navController: NavHostController = rememberNavController(),
 ) {
-    NavHost(navController = navController, startDestination = Routes.HOME) {
-        composable(Routes.HOME) {
-            val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory(repository))
-            val context = LocalContext.current
-            val coroutineScope = rememberCoroutineScope()
-            HomeScreen(
-                homeViewModel,
-                onImportClick = { navController.navigate(Routes.IMPORT) },
-                onPromptsClick = { navController.navigate(Routes.PROMPTS) },
-                onBackupClick = { navController.navigate(Routes.BACKUP) },
-                onDeckClick = { deckId -> navController.navigate("study/$deckId") },
-                onManageClick = { deckId -> navController.navigate("manage/$deckId") },
-                onExportClick = { deckId ->
-                    coroutineScope.launch {
-                        try {
-                            val deck = repository.getDecks().first { it.id == deckId }
-                            val json = DeckExporter.toJson(deck, repository.getCards(deckId))
-                            val safeName = deck.name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "baralho" }
-                            val fileName = "$safeName-${deck.id}.json"
-                            val uri = withContext(Dispatchers.IO) {
-                                writeShareableExport(context, fileName, json)
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+
+    val isDockVisible = currentRoute in setOf(Routes.HOME, Routes.PROMPTS, Routes.BACKUP)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        NavHost(
+            navController = navController,
+            startDestination = Routes.HOME,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            composable(Routes.HOME) {
+                val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory(repository))
+                val context = LocalContext.current
+                val coroutineScope = rememberCoroutineScope()
+                HomeScreen(
+                    homeViewModel,
+                    onImportClick = { navController.navigate(Routes.IMPORT) },
+                    onPromptsClick = { navController.navigate(Routes.PROMPTS) },
+                    onBackupClick = { navController.navigate(Routes.BACKUP) },
+                    onDeckClick = { deckId -> navController.navigate("study/$deckId") },
+                    onManageClick = { deckId -> navController.navigate("manage/$deckId") },
+                    onExportClick = { deckId ->
+                        coroutineScope.launch {
+                            try {
+                                val deck = repository.getDecks().first { it.id == deckId }
+                                val json = DeckExporter.toJson(deck, repository.getCards(deckId))
+                                val safeName = deck.name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "baralho" }
+                                val fileName = "$safeName-${deck.id}.json"
+                                val uri = withContext(Dispatchers.IO) {
+                                    writeShareableExport(context, fileName, json)
+                                }
+                                context.startActivity(createJsonShareChooser(uri, fileName, "Compartilhar baralho"))
+                            } catch (_: Exception) {
+                                Toast.makeText(context, "Não foi possível exportar o baralho.", Toast.LENGTH_LONG).show()
                             }
-                            context.startActivity(createJsonShareChooser(uri, fileName, "Compartilhar baralho"))
-                        } catch (_: Exception) {
-                            Toast.makeText(context, "Não foi possível exportar o baralho.", Toast.LENGTH_LONG).show()
                         }
-                    }
-                },
-                onStatsClick = { navController.navigate(Routes.STATS) },
-            )
-        }
-        composable(Routes.STATS) {
-            val context = LocalContext.current
-            val statsTracker = remember(context) { StudyStatsTracker(context) }
-            val statsViewModel: StatsViewModel = viewModel(
-                factory = StatsViewModel.Factory(repository, statsTracker),
-            )
-            StatsScreen(
-                viewModel = statsViewModel,
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable(Routes.BACKUP) {
-            val backupService = remember(database) { BackupService(RoomBackupDataStore(database)) }
-            val backupViewModel: BackupViewModel = viewModel(factory = BackupViewModel.Factory(backupService))
-            BackupScreen(backupViewModel, onBack = { navController.popBackStack() })
-        }
-        composable(Routes.IMPORT) {
-            val importViewModel: ImportViewModel = viewModel(factory = ImportViewModel.Factory(repository))
-            ImportScreen(
-                viewModel = importViewModel,
-                onImportSuccess = { navController.popBackStack() },
-                onBack = { navController.popBackStack() },
-                onMorePrompts = { navController.navigate(Routes.PROMPTS) },
-            )
-        }
-        composable(Routes.PROMPTS) {
-            val promptsViewModel: UserPromptsViewModel = viewModel(
-                factory = UserPromptsViewModel.Factory(userPromptRepository),
-            )
-            PromptsScreen(
-                viewModel = promptsViewModel,
-                onBack = { navController.popBackStack() },
-                onSelectPrompt = { promptId -> navController.navigate("prompt/$promptId") },
-                onOpenUserPrompt = { promptId -> navController.navigate("myPrompt/detail/$promptId") },
-                onCreateUserPrompt = { navController.navigate(Routes.NEW_USER_PROMPT) },
-                onEditUserPrompt = { promptId -> navController.navigate("myPrompt/edit/$promptId") },
-            )
-        }
+                    },
+                    onStatsClick = { navController.navigate(Routes.STATS) },
+                )
+            }
+            composable(Routes.STATS) {
+                val context = LocalContext.current
+                val statsTracker = remember(context) { StudyStatsTracker(context) }
+                val statsViewModel: StatsViewModel = viewModel(
+                    factory = StatsViewModel.Factory(repository, statsTracker),
+                )
+                StatsScreen(
+                    viewModel = statsViewModel,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(Routes.BACKUP) {
+                val backupService = remember(database) { BackupService(RoomBackupDataStore(database)) }
+                val backupViewModel: BackupViewModel = viewModel(factory = BackupViewModel.Factory(backupService))
+                BackupScreen(backupViewModel, onBack = null)
+            }
+            composable(Routes.IMPORT) {
+                val importViewModel: ImportViewModel = viewModel(factory = ImportViewModel.Factory(repository))
+                ImportScreen(
+                    viewModel = importViewModel,
+                    onImportSuccess = { navController.popBackStack() },
+                    onBack = { navController.popBackStack() },
+                    onMorePrompts = { navController.navigate(Routes.PROMPTS) },
+                )
+            }
+            composable(Routes.PROMPTS) {
+                val promptsViewModel: UserPromptsViewModel = viewModel(
+                    factory = UserPromptsViewModel.Factory(userPromptRepository),
+                )
+                PromptsScreen(
+                    viewModel = promptsViewModel,
+                    onBack = null,
+                    onSelectPrompt = { promptId -> navController.navigate("prompt/$promptId") },
+                    onOpenUserPrompt = { promptId -> navController.navigate("myPrompt/detail/$promptId") },
+                    onCreateUserPrompt = { navController.navigate(Routes.NEW_USER_PROMPT) },
+                    onEditUserPrompt = { promptId -> navController.navigate("myPrompt/edit/$promptId") },
+                )
+            }
         composable(
             route = Routes.PROMPT_DETAIL,
             arguments = listOf(navArgument("promptId") { type = NavType.StringType }),
@@ -260,6 +286,32 @@ fun FlashLangNavHost(
                 onSaved = {
                     if (cardId != null) navController.previousBackStackEntry?.savedStateHandle?.set("updatedCardId", cardId)
                     navController.popBackStack()
+                },
+            )
+        }
+        }
+
+        AnimatedVisibility(
+            visible = isDockVisible,
+            enter = fadeIn(animationSpec = tween(200)) + slideInVertically(animationSpec = tween(250)) { it },
+            exit = fadeOut(animationSpec = tween(150)) + slideOutVertically(animationSpec = tween(200)) { it },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            FloatingBottomDock(
+                currentRoute = currentRoute ?: Routes.HOME,
+                onNavigateToTab = { route ->
+                    if (currentRoute != route) {
+                        navController.navigate(route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
                 },
             )
         }

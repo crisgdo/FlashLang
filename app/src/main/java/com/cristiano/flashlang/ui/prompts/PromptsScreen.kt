@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cristiano.flashlang.data.model.UserPrompt
+import com.cristiano.flashlang.ui.theme.ArchivoFontFamily
 import com.cristiano.flashlang.data.prompts.FORMAT_BLOCK
 import com.cristiano.flashlang.data.prompts.PromptInputType
 import com.cristiano.flashlang.data.prompts.PromptInputValues
@@ -87,7 +88,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PromptsScreen(
     viewModel: UserPromptsViewModel,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     onSelectPrompt: (String) -> Unit,
     onOpenUserPrompt: (Long) -> Unit,
     onCreateUserPrompt: () -> Unit,
@@ -104,15 +105,26 @@ fun PromptsScreen(
                 title = {
                     Text(
                         text = "Prompts",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
+                        style = if (onBack == null) {
+                            MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = ArchivoFontFamily,
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.5).sp,
+                            )
+                        } else {
+                            MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        },
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar")
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar")
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -124,6 +136,7 @@ fun PromptsScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onCreateUserPrompt,
+                modifier = Modifier.padding(bottom = 96.dp),
                 shape = RoundedCornerShape(18.dp),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -146,7 +159,7 @@ fun PromptsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // Seção: Meus prompts

@@ -66,6 +66,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cristiano.flashlang.data.backup.BackupExport
+import com.cristiano.flashlang.ui.theme.ArchivoFontFamily
 import com.cristiano.flashlang.data.backup.BackupScope
 import com.cristiano.flashlang.data.backup.RestoreConflictChoice
 import com.cristiano.flashlang.data.exporter.createJsonShareChooser
@@ -76,7 +77,7 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
+fun BackupScreen(viewModel: BackupViewModel, onBack: (() -> Unit)? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -134,15 +135,26 @@ fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
                 title = {
                     Text(
                         text = "Backup",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
+                        style = if (onBack == null) {
+                            MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = ArchivoFontFamily,
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.5).sp,
+                            )
+                        } else {
+                            MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        },
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar")
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar")
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -157,7 +169,7 @@ fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // Bloco de Resumo (.hero com display:block)

@@ -66,6 +66,9 @@ Cada tarefa foi enviada ao Codex como um prompt isolado, seguida de revisão do 
 | C4e | Refatoração Visual do StudyCard (Altura Unificada, Foco Zen e Exemplo em Destaque) | Estabilização da altura com heightIn(min = 440.dp) e botão Mostrar resposta para eliminar saltos no flip, frente Foco Zen (34sp bold, waveform de áudio e dica ancorada) e container destacado para o exemplo contextual no verso |
 | C4f | Containers de Destaque para Instruções e Dicas no StudyCard | Encapsulamento das instruções de toque/pronúncia do rodapé da frente e do campo note do verso em Surface dedicado (.sheet/.pill sutil com cantos 12dp, fundo surfaceContainer e borda fina de 1dp), padronizando a hierarquia visual em todos os modos de estudo |
 | C4g | Design System Preto/Branco/Laranja e Redesign da HomeScreen | Implementação da paleta Onyx/Fogo (Preto profundo #0B0B0C, Grafite #141416, Laranja neon #FF7A00 e Laranja queimado WCAG AA #C84800); e redesign da HomeScreen fiel ao protótipo HTML v3 (TopBar large 32sp, chips em pílula 999dp, Hero card com gradiente radial e chevron para StatsScreen, seções com chevron animado, cards com ícone de livro 14dp e badges semânticas, e FAB pílula) |
+| C4h | Correção de Contraste e Suporte ao Modo Claro na StatsScreen | Eliminação de cores escuras hardcoded (OnyxGlassColor/OnyxSlotColor), adoção de tokens semânticos M3 (surfaceContainer, surfaceContainerHighest, onSurface e onSurfaceVariant) em todos os cards, chips e gráficos, garantindo contraste WCAG AA no modo claro e preservando o visual Onyx no modo escuro |
+| C4i | HomeScreen: Chips Monocromáticos e Tipografia Archivo | Estilização invertida no chip ativo (.chip.on: branco sobre preto no tema escuro, grafite sobre branco no claro), integração da Google Font Archivo (pesos Bold 700 e ExtraBold 800) via ui-text-google-fonts com fallback offline e aplicação no título da TopBar ("Meus baralhos"), contador do HeroBanner e cabeçalhos de seção |
+
 
 
 

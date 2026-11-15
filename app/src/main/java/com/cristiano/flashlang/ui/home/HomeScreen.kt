@@ -97,6 +97,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cristiano.flashlang.data.model.DeckListItem
+import com.cristiano.flashlang.ui.theme.ArchivoFontFamily
 import com.cristiano.flashlang.ui.theme.BadgeAmberBackgroundDark
 import com.cristiano.flashlang.ui.theme.BadgeAmberBackgroundLight
 import com.cristiano.flashlang.ui.theme.BadgeAmberTextDark
@@ -111,8 +112,8 @@ import java.util.Locale
 fun HomeScreen(
     viewModel: HomeViewModel,
     onImportClick: () -> Unit,
-    onPromptsClick: () -> Unit,
-    onBackupClick: () -> Unit,
+    onPromptsClick: () -> Unit = {},
+    onBackupClick: () -> Unit = {},
     onDeckClick: (Long) -> Unit,
     onManageClick: (Long) -> Unit,
     onExportClick: (Long) -> Unit,
@@ -207,20 +208,14 @@ fun HomeScreen(
                 Text(
                     text = "Meus baralhos",
                     style = MaterialTheme.typography.headlineMedium.copy(
+                        fontFamily = ArchivoFontFamily,
                         fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         letterSpacing = (-0.5).sp,
                     ),
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onPromptsClick) {
-                    Icon(
-                        Icons.Outlined.AutoAwesome,
-                        contentDescription = "Prompts",
-                        tint = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
                 Box {
                     IconButton(onClick = { topMenuExpanded = true }) {
                         Icon(
@@ -239,31 +234,6 @@ fun HomeScreen(
                         tonalElevation = 0.dp,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     ) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = "Backup",
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Normal,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Outlined.Backup,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            },
-                            onClick = {
-                                topMenuExpanded = false
-                                onBackupClick()
-                            },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        )
                         DropdownMenuItem(
                             text = {
                                 Text(
@@ -296,6 +266,7 @@ fun HomeScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onImportClick,
+                modifier = Modifier.padding(bottom = 96.dp),
                 shape = RoundedCornerShape(999.dp),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -361,7 +332,7 @@ fun HomeScreen(
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 96.dp),
+                        contentPadding = PaddingValues(bottom = 120.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         // Hero Banner
@@ -517,19 +488,31 @@ private fun CategoryFilterChip(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
+    val isDark = isSystemInDarkTheme()
+    val containerColor = if (isSelected) {
+        if (isDark) Color(0xFFFAF7F6) else Color(0xFF191817)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
+    val contentColor = if (isSelected) {
+        if (isDark) Color(0xFF0B0B0C) else Color.White
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
-        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
-        border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        color = containerColor,
+        border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.5f)),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontSize = 13.sp,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
             ),
-            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = contentColor,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
         )
     }
@@ -582,8 +565,9 @@ private fun HeroBanner(
                 Text(
                     text = "$totalPending cards",
                     style = MaterialTheme.typography.headlineLarge.copy(
+                        fontFamily = ArchivoFontFamily,
                         fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         lineHeight = 36.sp,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
@@ -632,8 +616,9 @@ private fun SectionHeader(
         Text(
             text = category,
             style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = ArchivoFontFamily,
                 fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
             ),
             color = MaterialTheme.colorScheme.onBackground,
         )

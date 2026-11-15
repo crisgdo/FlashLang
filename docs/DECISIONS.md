@@ -97,6 +97,11 @@ App Android pessoal de flashcards para inglês e espanhol. O usuário gera baral
 - Respeitar os insets da barra de status e da barra de navegação em todas as telas.
 - Ações destrutivas sempre com confirmação.
 - **Badges de Instrução e Notas do StudyCard:** Textos de orientação ao usuário ("Toque no cartão para revelar a resposta", "Repita em voz alta...") e dicas adicionais (`card.note`) são encapsulados em containers `Surface` dedicados (`StudyCardInstructionBadge` e `StudyCardNoteBadge`) com cantos de 12dp, fundo `surfaceContainer` e borda sutil de 1dp (`outlineVariant` 25%), garantindo contraste refinado e consistência visual sobre qualquer fundo do card.
+- **Chips de Categoria Ativos:** Adotado o padrão monocromático invertido (.chip.on do protótipo HTML v3), utilizando container claro (#FAF7F6) com texto escuro (#0B0B0C) no tema escuro, e container grafite (#191817) com texto branco no tema claro.
+
+- **Tipografia Archivo:** Integração da família Google Font "Archivo" com pesos Bold (700) e ExtraBold (800) via `androidx.compose.ui:ui-text-google-fonts` e certificados oficiais do Google Play Services (`font_certs.xml`), com fallback nativo sem interrupções em caso de ausência de rede. Aplicada no título principal ("Meus baralhos"), contadores do HeroBanner e cabeçalhos de seção de categorias.
+
+
 
 ## 11. Release e segurança
 
