@@ -6,15 +6,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cristiano.flashlang.data.model.Card as FlashCard
@@ -92,56 +102,52 @@ fun StudyRatingBar(
     val greenBg = if (isDark) BadgeGreenBackgroundDark else BadgeGreenBackgroundLight
     val greenText = if (isDark) BadgeGreenTextDark else BadgeGreenTextLight
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            StudyRatingCardButton(
-                title = "Errei",
-                subtitle = formatRatingSubtitle(card, ReviewRating.AGAIN),
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                enabled = enabled,
-                onClick = { onRate(ReviewRating.AGAIN) },
-                modifier = Modifier.weight(1f),
-            )
-            StudyRatingCardButton(
-                title = "Difícil",
-                subtitle = formatRatingSubtitle(card, ReviewRating.HARD),
-                containerColor = amberBg,
-                contentColor = amberText,
-                enabled = enabled,
-                onClick = { onRate(ReviewRating.HARD) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            StudyRatingCardButton(
-                title = "Bom",
-                subtitle = formatRatingSubtitle(card, ReviewRating.GOOD),
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                enabled = enabled,
-                onClick = { onRate(ReviewRating.GOOD) },
-                modifier = Modifier.weight(1f),
-            )
-            StudyRatingCardButton(
-                title = "Fácil",
-                subtitle = formatRatingSubtitle(card, ReviewRating.EASY),
-                containerColor = greenBg,
-                contentColor = greenText,
-                enabled = enabled,
-                onClick = { onRate(ReviewRating.EASY) },
-                modifier = Modifier.weight(1f),
-            )
-        }
+        StudyRatingCardButton(
+            title = "De novo",
+            subtitle = formatRatingSubtitle(card, ReviewRating.AGAIN),
+            icon = Icons.Outlined.Timer,
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            enabled = enabled,
+            onClick = { onRate(ReviewRating.AGAIN) },
+            modifier = Modifier.weight(1f),
+        )
+        StudyRatingCardButton(
+            title = "Difícil",
+            subtitle = formatRatingSubtitle(card, ReviewRating.HARD),
+            icon = Icons.Outlined.Schedule,
+            containerColor = amberBg,
+            contentColor = amberText,
+            enabled = enabled,
+            onClick = { onRate(ReviewRating.HARD) },
+            modifier = Modifier.weight(1f),
+        )
+        StudyRatingCardButton(
+            title = "Bom",
+            subtitle = formatRatingSubtitle(card, ReviewRating.GOOD),
+            icon = Icons.Outlined.Update,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            enabled = enabled,
+            onClick = { onRate(ReviewRating.GOOD) },
+            modifier = Modifier.weight(1f),
+        )
+        StudyRatingCardButton(
+            title = "Fácil",
+            subtitle = formatRatingSubtitle(card, ReviewRating.EASY),
+            icon = Icons.Outlined.Verified,
+            containerColor = greenBg,
+            contentColor = greenText,
+            enabled = enabled,
+            onClick = { onRate(ReviewRating.EASY) },
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -149,6 +155,7 @@ fun StudyRatingBar(
 private fun StudyRatingCardButton(
     title: String,
     subtitle: String,
+    icon: ImageVector,
     containerColor: Color,
     contentColor: Color,
     enabled: Boolean,
@@ -158,7 +165,7 @@ private fun StudyRatingCardButton(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = containerColor,
         contentColor = contentColor,
         modifier = modifier
@@ -167,27 +174,43 @@ private fun StudyRatingCardButton(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 4.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
                 ),
                 color = contentColor,
                 maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.Center,
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = contentColor.copy(alpha = 0.85f),
-                maxLines = 1,
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor.copy(alpha = 0.85f),
+                    modifier = Modifier.size(12.dp),
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = contentColor.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    softWrap = false,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
