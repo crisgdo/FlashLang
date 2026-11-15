@@ -44,6 +44,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeDefaults
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeChild
 
 sealed class DockTab(
     val route: String,
@@ -82,6 +87,8 @@ fun FloatingBottomDock(
     currentRoute: String,
     onNavigateToTab: (String) -> Unit,
     modifier: Modifier = Modifier,
+    hazeState: HazeState? = null,
+    glassmorphismEnabled: Boolean = false,
 ) {
     val isDark = isSystemInDarkTheme()
 
@@ -95,18 +102,36 @@ fun FloatingBottomDock(
         alpha = if (isDark) 0.35f else 0.55f,
     )
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(70.dp)
-            .shadow(
-                elevation = 12.dp,
-                shape = RoundedCornerShape(36.dp),
-                spotColor = Color.Black.copy(alpha = if (isDark) 0.5f else 0.15f),
-                ambientColor = Color.Black.copy(alpha = if (isDark) 0.3f else 0.1f),
+    val isBlurActive = glassmorphismEnabled && hazeState != null
+
+    val baseModifier = modifier
+        .fillMaxWidth()
+        .height(70.dp)
+        .shadow(
+            elevation = 12.dp,
+            shape = RoundedCornerShape(36.dp),
+            spotColor = Color.Black.copy(alpha = if (isDark) 0.5f else 0.15f),
+            ambientColor = Color.Black.copy(alpha = if (isDark) 0.3f else 0.1f),
+        )
+        .clip(RoundedCornerShape(36.dp))
+
+    val dockModifier = if (glassmorphismEnabled && hazeState != null) {
+        baseModifier.hazeChild(
+            state = hazeState,
+            style = HazeDefaults.style(
+                backgroundColor = if (isDark) Color(0x99141416) else Color(0xB3FFFFFF),
+                blurRadius = 24.dp,
+                noiseFactor = 0.05f,
             ),
+        )
+    } else {
+        baseModifier
+    }
+
+    Surface(
+        modifier = dockModifier,
         shape = RoundedCornerShape(36.dp),
-        color = containerColor,
+        color = if (isBlurActive) Color.Transparent else containerColor,
         border = BorderStroke(1.dp, borderColor),
         tonalElevation = 0.dp,
     ) {

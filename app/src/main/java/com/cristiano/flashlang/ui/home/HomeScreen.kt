@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.AlertDialog
@@ -97,7 +98,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cristiano.flashlang.data.model.DeckListItem
+import com.cristiano.flashlang.ui.settings.SettingsDialog
 import com.cristiano.flashlang.ui.theme.ArchivoFontFamily
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import com.cristiano.flashlang.ui.theme.BadgeAmberBackgroundDark
 import com.cristiano.flashlang.ui.theme.BadgeAmberBackgroundLight
 import com.cristiano.flashlang.ui.theme.BadgeAmberTextDark
@@ -118,12 +122,16 @@ fun HomeScreen(
     onManageClick: (Long) -> Unit,
     onExportClick: (Long) -> Unit,
     onStatsClick: () -> Unit = {},
+    hazeState: HazeState? = null,
+    isGlassmorphismEnabled: Boolean = false,
+    onToggleGlassmorphism: ((Boolean) -> Unit)? = null,
 ) {
     val decks by viewModel.decks.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     var deckIdToDelete by rememberSaveable { mutableStateOf<Long?>(null) }
     var deckIdToCategorize by rememberSaveable { mutableStateOf<Long?>(null) }
     var showCategoryManager by rememberSaveable { mutableStateOf(false) }
+    var showSettingsDialog by rememberSaveable { mutableStateOf(false) }
     var categoryToRename by rememberSaveable { mutableStateOf<String?>(null) }
     var categoryToDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var topMenuExpanded by remember { mutableStateOf(false) }
@@ -259,6 +267,31 @@ fun HomeScreen(
                             },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Configurações",
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Normal,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Outlined.Settings,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            onClick = {
+                                topMenuExpanded = false
+                                showSettingsDialog = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        )
                     }
                 }
             }
@@ -320,9 +353,17 @@ fun HomeScreen(
                 }
 
                 // HorizontalPager para deslizar entre categorias
+                val pagerModifier = if (isGlassmorphismEnabled && hazeState != null) {
+                    Modifier
+                        .fillMaxSize()
+                        .hazeSource(state = hazeState)
+                } else {
+                    Modifier.fillMaxSize()
+                }
+
                 HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = pagerModifier,
                 ) { page ->
                     val tab = categoryTabs.getOrNull(page) ?: CategoryTab.All
                     val pageDecks = when (tab) {
@@ -412,22 +453,24 @@ fun HomeScreen(
                 }
             }
 
-            // Gradiente de desvanecimento na base (scrim fade) atrás da barra flutuante
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(110.dp)
-                        .align(Alignment.BottomCenter)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    MaterialTheme.colorScheme.background.copy(alpha = 0.75f),
-                                    MaterialTheme.colorScheme.background,
+                // Gradiente de desvanecimento na base (scrim fade) atrás da barra flutuante quando glassmorphism está desativado
+                if (!isGlassmorphismEnabled) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(110.dp)
+                            .align(Alignment.BottomCenter)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        MaterialTheme.colorScheme.background.copy(alpha = 0.75f),
+                                        MaterialTheme.colorScheme.background,
+                                    ),
                                 ),
                             ),
-                        ),
-                )
+                    )
+                }
             }
         }
     }
@@ -499,6 +542,14 @@ fun HomeScreen(
                 }) { Text("Excluir", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { categoryToDelete = null }) { Text("Cancelar") } },
+        )
+    }
+
+    if (showSettingsDialog && onToggleGlassmorphism != null) {
+        SettingsDialog(
+            isGlassmorphismEnabled = isGlassmorphismEnabled,
+            onToggleGlassmorphism = onToggleGlassmorphism,
+            onDismiss = { showSettingsDialog = false },
         )
     }
 }

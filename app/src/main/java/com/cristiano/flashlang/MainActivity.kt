@@ -18,6 +18,7 @@ class MainActivity : ComponentActivity() {
                     repository = flashLangApplication.deckRepository,
                     userPromptRepository = flashLangApplication.userPromptRepository,
                     database = flashLangApplication.database,
+                    appSettingsPreferences = flashLangApplication.appSettingsPreferences,
                 )
             }
         }

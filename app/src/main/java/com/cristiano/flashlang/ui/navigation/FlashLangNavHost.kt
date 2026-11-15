@@ -39,6 +39,7 @@ import com.cristiano.flashlang.data.exporter.createJsonShareChooser
 import com.cristiano.flashlang.data.exporter.writeShareableExport
 import com.cristiano.flashlang.data.local.AppDatabase
 import com.cristiano.flashlang.data.model.UserPrompt
+import com.cristiano.flashlang.data.preferences.AppSettingsPreferences
 import com.cristiano.flashlang.data.prompts.PromptTemplates
 import com.cristiano.flashlang.data.prompts.toPromptTemplate
 import com.cristiano.flashlang.data.repository.DeckRepository
@@ -63,6 +64,7 @@ import com.cristiano.flashlang.ui.stats.StatsScreen
 import com.cristiano.flashlang.ui.stats.StatsViewModel
 import com.cristiano.flashlang.ui.study.StudyScreen
 import com.cristiano.flashlang.ui.study.StudyViewModel
+import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,12 +89,21 @@ fun FlashLangNavHost(
     repository: DeckRepository,
     userPromptRepository: UserPromptRepository,
     database: AppDatabase,
+    appSettingsPreferences: AppSettingsPreferences? = null,
     navController: NavHostController = rememberNavController(),
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
     val isDockVisible = currentRoute in setOf(Routes.HOME, Routes.PROMPTS, Routes.BACKUP)
+
+    val context = LocalContext.current
+    val settingsPrefs = remember(appSettingsPreferences, context) {
+        appSettingsPreferences ?: AppSettingsPreferences(context)
+    }
+    val isGlassmorphismEnabled by settingsPrefs.isGlassmorphismEnabled.collectAsStateWithLifecycle()
+    val hazeState = remember { HazeState() }
+    val coroutineScope = rememberCoroutineScope()
 
     Box(modifier = Modifier.fillMaxSize()) {
         NavHost(
@@ -102,8 +113,6 @@ fun FlashLangNavHost(
         ) {
             composable(Routes.HOME) {
                 val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory(repository))
-                val context = LocalContext.current
-                val coroutineScope = rememberCoroutineScope()
                 HomeScreen(
                     homeViewModel,
                     onImportClick = { navController.navigate(Routes.IMPORT) },
@@ -128,6 +137,13 @@ fun FlashLangNavHost(
                         }
                     },
                     onStatsClick = { navController.navigate(Routes.STATS) },
+                    hazeState = hazeState,
+                    isGlassmorphismEnabled = isGlassmorphismEnabled,
+                    onToggleGlassmorphism = { enabled ->
+                        coroutineScope.launch {
+                            settingsPrefs.setGlassmorphismEnabled(enabled)
+                        }
+                    },
                 )
             }
             composable(Routes.STATS) {
@@ -313,6 +329,8 @@ fun FlashLangNavHost(
                         }
                     }
                 },
+                hazeState = hazeState,
+                glassmorphismEnabled = isGlassmorphismEnabled,
             )
         }
     }

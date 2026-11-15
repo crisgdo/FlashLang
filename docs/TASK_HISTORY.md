@@ -69,6 +69,8 @@ Cada tarefa foi enviada ao Codex como um prompt isolado, seguida de revisão do 
 | C4h | Correção de Contraste e Suporte ao Modo Claro na StatsScreen | Eliminação de cores escuras hardcoded (OnyxGlassColor/OnyxSlotColor), adoção de tokens semânticos M3 (surfaceContainer, surfaceContainerHighest, onSurface e onSurfaceVariant) em todos os cards, chips e gráficos, garantindo contraste WCAG AA no modo claro e preservando o visual Onyx no modo escuro |
 | C4i | HomeScreen: Chips Monocromáticos e Tipografia Archivo | Estilização invertida no chip ativo (.chip.on: branco sobre preto no tema escuro, grafite sobre branco no claro), integração da Google Font Archivo (pesos Bold 700 e ExtraBold 800) via ui-text-google-fonts com fallback offline e aplicação no título da TopBar ("Meus baralhos"), contador do HeroBanner e cabeçalhos de seção |
 | C4j | Barra Inferior Flutuante (FloatingBottomDock) e Estrutura de Abas | Implementação da barra de navegação flutuante translúcida (.dock em 70dp com cantos 36dp) com 3 abas principais (Baralhos, Prompts e Backup), visibilidade animada apenas nas rotas de nível superior, limpeza de botões redundantes na HomeScreen, elevação dos FABs em 96dp e respiro inferior de rolagem em 120dp |
+| C4k | FloatingBottomDock: Superfície Densa e Scrim Fade na Base | Calibração da opacidade do Dock para 95%~96% (#F2141416 no escuro / #F5FFFFFF no claro) com contorno .ox-rim e adição de gradiente suave de 110dp (scrim fade) na base da HomeScreen sem bloquear eventos de toque |
+
 
 
 
