@@ -597,71 +597,84 @@ private fun HeroBanner(
     modifier: Modifier = Modifier,
 ) {
     val isDark = isSystemInDarkTheme()
-    val glowColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.12f)
+
+    val baseColor = if (isDark) Color(0xFF242327) else Color(0xFFFFF7ED)
+    val borderColor = if (isDark) Color(0x59FF7A00) else Color(0xFFFED7AA)
+    val tagColor = if (isDark) Color(0xFFFF7A00) else Color(0xFFC84800)
+    val countColor = if (isDark) Color(0xFFFAF7F6) else Color(0xFF191817)
+    val subtitleColor = if (isDark) Color(0xFFB1ADAB) else Color(0xFF57534E)
+
+    val glowGradient = Brush.radialGradient(
+        colors = if (isDark) {
+            listOf(Color(0x33FF7A00), Color.Transparent)
+        } else {
+            listOf(Color(0x1AFF7A00), Color.Transparent)
+        },
+        center = Offset(Float.POSITIVE_INFINITY, 0f),
+        radius = 480f,
+    )
 
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        color = baseColor,
+        border = BorderStroke(1.dp, borderColor),
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(glowColor, Color.Transparent),
-                    center = Offset(Float.POSITIVE_INFINITY, 0f),
-                    radius = 500f,
-                )
-            ),
+            .clip(RoundedCornerShape(20.dp)),
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(glowGradient)
                 .padding(horizontal = 20.dp, vertical = 20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom,
         ) {
-            Column {
-                Text(
-                    text = "PARA REVISAR HOJE",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp,
-                    ),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "$totalPending cards",
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontFamily = ArchivoFontFamily,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        lineHeight = 36.sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
             ) {
-                Text(
-                    text = if (totalPending == 0 && totalDecks > 0) "Tudo em dia!" else "em $totalDecks ${if (totalDecks == 1) "baralho" else "baralhos"}",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Icon(
-                    imageVector = Icons.Outlined.ChevronRight,
-                    contentDescription = "Ver estatísticas",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
-                )
+                Column {
+                    Text(
+                        text = "PARA REVISAR HOJE",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.2.sp,
+                        ),
+                        color = tagColor,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "$totalPending cards",
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontFamily = ArchivoFontFamily,
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            lineHeight = 38.sp,
+                        ),
+                        color = countColor,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = if (totalPending == 0 && totalDecks > 0) "Tudo em dia!" else "em $totalDecks ${if (totalDecks == 1) "baralho" else "baralhos"}",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = subtitleColor,
+                    )
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = "Ver estatísticas",
+                        tint = subtitleColor,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
     }
