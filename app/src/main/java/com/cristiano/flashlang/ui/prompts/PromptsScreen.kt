@@ -39,6 +39,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -143,21 +144,22 @@ fun PromptsScreen(
             ExtendedFloatingActionButton(
                 onClick = onCreateUserPrompt,
                 modifier = Modifier.padding(bottom = 96.dp),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(999.dp),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 icon = {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(22.dp))
                 },
                 text = {
                     Text(
                         text = "Criar prompt",
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                         ),
                     )
                 },
+                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp, pressedElevation = 10.dp),
             )
         },
     ) { padding ->

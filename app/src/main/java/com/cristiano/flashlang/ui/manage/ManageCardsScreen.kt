@@ -31,6 +31,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -172,14 +173,14 @@ fun ManageCardsScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onStudy,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(999.dp),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 icon = {
                     Icon(
                         imageVector = Icons.Outlined.PlayArrow,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 },
                 text = {
@@ -187,10 +188,11 @@ fun ManageCardsScreen(
                         text = "Estudar",
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                         ),
                     )
                 },
+                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp, pressedElevation = 10.dp),
             )
         },
     ) { padding ->
@@ -306,7 +308,7 @@ fun ManageCardsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
-                    contentPadding = PaddingValues(bottom = 104.dp),
+                    contentPadding = PaddingValues(bottom = 120.dp),
                 ) {
                     items(cards, key = { it.id }) { card ->
                         Row(

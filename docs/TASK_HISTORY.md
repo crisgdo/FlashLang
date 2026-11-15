@@ -74,6 +74,7 @@ Cada tarefa foi enviada ao Codex como um prompt isolado, seguida de revisão do 
 | C4m | HomeScreen: Preenchimento Inferior do LazyColumn (190dp) | Aumento do contentPadding inferior do LazyColumn para 190dp (folga livre de 38dp acima do Extended FAB), unificação dos recuos laterais de 16dp e garantia de toque desobstruído no menu ⋮ do último baralho |
 | C4n | HeroBanner: Implementação da Opção 1 (Hero Glow) | Destaque do cartão de revisões com gradiente radial no canto superior direito, borda iluminada em laranja neon (escuro) e pêssego aquecido (claro), tag em caixa alta e contador em 34sp Archivo ExtraBold |
 | C4o | FloatingBottomDock: Escurecimento do Container para Preto Profundo | Calibração do fundo no tema escuro para preto Onyx profundo (0xD908080A com blur e 0xF808080A no fallback), refinamento do contraste da pílula da aba ativa (0x33FAF7F6) e preservação do modo claro |
+| C4p | HazeState Compartilhado, Cards de Prompts e Dock em Cápsula | Extensão do backdrop blur (Haze) para PromptsScreen e BackupScreen com contentPadding de 195dp, redesign dos cards de prompts alinhados ao padrão HomeDeckRow (bloco 44x44dp com AutoAwesome) e indicador em cápsula unificada (ícone + texto) no FloatingBottomDock |
 
 
 
