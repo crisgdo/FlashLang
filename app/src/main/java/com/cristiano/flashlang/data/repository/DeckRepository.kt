@@ -78,7 +78,11 @@ class DeckRepository(private val deckDao: DeckDao) {
 
     fun observeCards(deckId: Long): Flow<List<Card>> = deckDao.observeCards(deckId)
 
+    fun observeAllCards(): Flow<List<Card>> = deckDao.observeAllCards()
+
     suspend fun getCards(deckId: Long): List<Card> = deckDao.getCards(deckId)
+
+    suspend fun getAllCards(): List<Card> = deckDao.getAllCards()
 
     suspend fun getCard(cardId: Long): Card? = deckDao.getCard(cardId)
 

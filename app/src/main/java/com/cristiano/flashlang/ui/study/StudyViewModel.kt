@@ -8,6 +8,7 @@ import com.cristiano.flashlang.data.repository.DeckRepository
 import com.cristiano.flashlang.data.scheduler.CardScheduleState
 import com.cristiano.flashlang.data.scheduler.ReviewRating
 import com.cristiano.flashlang.data.scheduler.Scheduler
+import com.cristiano.flashlang.data.stats.StudyStatsTracker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,7 +30,11 @@ data class StudyUiState(
     val errorMessage: String? = null,
 )
 
-class StudyViewModel(private val repository: DeckRepository, private val deckId: Long) : ViewModel() {
+class StudyViewModel(
+    private val repository: DeckRepository,
+    private val deckId: Long,
+    private val statsTracker: StudyStatsTracker? = null,
+) : ViewModel() {
     private val _state = MutableStateFlow(StudyUiState(deckId = deckId))
     val state: StateFlow<StudyUiState> = _state.asStateFlow()
 
@@ -79,6 +84,7 @@ class StudyViewModel(private val repository: DeckRepository, private val deckId:
                     dueAt = schedule.dueAt,
                 )
                 repository.updateCard(updatedCard)
+                statsTracker?.recordReview(rating)
                 _state.update { state ->
                     val remaining = state.cards.drop(1).toMutableList()
                     if (rating == ReviewRating.AGAIN) remaining += updatedCard
@@ -139,11 +145,15 @@ class StudyViewModel(private val repository: DeckRepository, private val deckId:
         }
     }
 
-    class Factory(private val repository: DeckRepository, private val deckId: Long) : ViewModelProvider.Factory {
+    class Factory(
+        private val repository: DeckRepository,
+        private val deckId: Long,
+        private val statsTracker: StudyStatsTracker? = null,
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             require(modelClass.isAssignableFrom(StudyViewModel::class.java))
-            return StudyViewModel(repository, deckId) as T
+            return StudyViewModel(repository, deckId, statsTracker) as T
         }
     }
 }

@@ -44,12 +44,16 @@ import com.cristiano.flashlang.ui.prompts.PromptsScreen
 import com.cristiano.flashlang.ui.prompts.PromptDetailScreen
 import com.cristiano.flashlang.ui.prompts.UserPromptEditorScreen
 import com.cristiano.flashlang.ui.prompts.UserPromptsViewModel
+import com.cristiano.flashlang.data.stats.StudyStatsTracker
+import com.cristiano.flashlang.ui.stats.StatsScreen
+import com.cristiano.flashlang.ui.stats.StatsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private object Routes {
     const val HOME = "home"
+    const val STATS = "stats"
     const val BACKUP = "backup"
     const val IMPORT = "import"
     const val PROMPTS = "prompts"
@@ -97,6 +101,18 @@ fun FlashLangNavHost(
                         }
                     }
                 },
+                onStatsClick = { navController.navigate(Routes.STATS) },
+            )
+        }
+        composable(Routes.STATS) {
+            val context = LocalContext.current
+            val statsTracker = remember(context) { StudyStatsTracker(context) }
+            val statsViewModel: StatsViewModel = viewModel(
+                factory = StatsViewModel.Factory(repository, statsTracker),
+            )
+            StatsScreen(
+                viewModel = statsViewModel,
+                onBack = { navController.popBackStack() },
             )
         }
         composable(Routes.BACKUP) {
@@ -193,8 +209,12 @@ fun FlashLangNavHost(
             route = Routes.STUDY,
             arguments = listOf(navArgument("deckId") { type = NavType.LongType }),
         ) { entry ->
+            val context = LocalContext.current
+            val statsTracker = remember(context) { StudyStatsTracker(context) }
             val deckId = requireNotNull(entry.arguments).getLong("deckId")
-            val studyViewModel: StudyViewModel = viewModel(factory = StudyViewModel.Factory(repository, deckId))
+            val studyViewModel: StudyViewModel = viewModel(
+                factory = StudyViewModel.Factory(repository, deckId, statsTracker),
+            )
             val updatedCardId by entry.savedStateHandle.getStateFlow<Long?>("updatedCardId", null).collectAsStateWithLifecycle()
             LaunchedEffect(updatedCardId) {
                 updatedCardId?.let {

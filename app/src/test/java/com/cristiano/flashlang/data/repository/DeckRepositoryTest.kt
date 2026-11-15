@@ -208,7 +208,9 @@ class DeckRepositoryTest {
             it.category?.trim()?.equals(category.trim(), ignoreCase = true) == true
         }?.category
         override fun observeCards(deckId: Long): Flow<List<Card>> = MutableStateFlow(cards.filter { it.deckId == deckId })
+        override fun observeAllCards(): Flow<List<Card>> = MutableStateFlow(cards.toList())
         override suspend fun getCards(deckId: Long): List<Card> = cards.filter { it.deckId == deckId }
+        override suspend fun getAllCards(): List<Card> = cards.toList()
         override suspend fun getCard(cardId: Long): Card? = cards.firstOrNull { it.id == cardId }
         override suspend fun getDueCards(deckId: Long, now: Long): List<Card> = cards.filter { it.deckId == deckId && it.dueAt <= now }
         override suspend fun updateCard(card: Card) {

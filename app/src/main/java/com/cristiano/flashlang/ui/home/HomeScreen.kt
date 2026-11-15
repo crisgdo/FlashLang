@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
@@ -111,6 +112,7 @@ fun HomeScreen(
     onDeckClick: (Long) -> Unit,
     onManageClick: (Long) -> Unit,
     onExportClick: (Long) -> Unit,
+    onStatsClick: () -> Unit = {},
 ) {
     val decks by viewModel.decks.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
@@ -362,6 +364,7 @@ fun HomeScreen(
                             HeroBanner(
                                 totalPending = totalPending,
                                 totalDecks = activeDecksCount,
+                                onClick = onStatsClick,
                                 modifier = Modifier.padding(horizontal = 16.dp),
                             )
                         }
@@ -528,9 +531,11 @@ private fun CategoryFilterChip(
 private fun HeroBanner(
     totalPending: Int,
     totalDecks: Int,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
+        onClick = onClick,
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
         modifier = modifier.fillMaxWidth(),
@@ -559,11 +564,22 @@ private fun HeroBanner(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            Text(
-                text = if (totalPending == 0 && totalDecks > 0) "Tudo em dia!" else "em $totalDecks ${if (totalDecks == 1) "baralho" else "baralhos"}",
-                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = if (totalPending == 0 && totalDecks > 0) "Tudo em dia!" else "em $totalDecks ${if (totalDecks == 1) "baralho" else "baralhos"}",
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = "Ver estatísticas",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
     }
 }

@@ -49,8 +49,14 @@ interface DeckDao {
     @Query("SELECT * FROM cards WHERE deckId = :deckId ORDER BY id")
     fun observeCards(deckId: Long): Flow<List<Card>>
 
+    @Query("SELECT * FROM cards ORDER BY id")
+    fun observeAllCards(): Flow<List<Card>>
+
     @Query("SELECT * FROM cards WHERE deckId = :deckId ORDER BY id")
     suspend fun getCards(deckId: Long): List<Card>
+
+    @Query("SELECT * FROM cards ORDER BY id")
+    suspend fun getAllCards(): List<Card>
 
     @Query("SELECT * FROM cards WHERE id = :cardId LIMIT 1")
     suspend fun getCard(cardId: Long): Card?
