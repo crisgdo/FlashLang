@@ -2,6 +2,8 @@ package com.cristiano.flashlang.ui.importdeck
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,12 +29,12 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cristiano.flashlang.data.importer.DeckImportResult
 import com.cristiano.flashlang.data.importer.DeckImporter
+import com.cristiano.flashlang.ui.theme.ArchivoFontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,6 +84,7 @@ fun ImportScreen(
     val clipboardManager = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val isDark = isSystemInDarkTheme()
 
     val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -114,8 +118,9 @@ fun ImportScreen(
                     Text(
                         text = "Importar",
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = ArchivoFontFamily,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
                         ),
                     )
                 },
@@ -145,54 +150,66 @@ fun ImportScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Texto de dica (.ext)
+            // Instrução Superior
             Text(
                 text = "Cole a resposta em JSON gerada pela IA ou escolha um arquivo.",
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp,
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.sp,
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            // Área de JSON (.input.area.empty)
-            OutlinedTextField(
-                value = state.jsonText,
-                onValueChange = viewModel::onJsonChanged,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 260.dp),
-                shape = RoundedCornerShape(10.dp),
-                textStyle = TextStyle(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                ),
-                placeholder = {
-                    Text(
-                        text = "{\"deckName\": \"...\", \"cards\": [...]}",
-                        style = TextStyle(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        ),
-                    )
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                ),
-            )
+            // Área de JSON (Editor de código Surface)
+            val editorBgColor = if (isDark) Color(0xFF19181B) else MaterialTheme.colorScheme.surfaceContainerLowest
+            val editorBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.55f)
 
-            // Botões de Ação em Grade de 2 colunas (.two)
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = editorBgColor,
+                border = BorderStroke(1.dp, editorBorderColor),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                OutlinedTextField(
+                    value = state.jsonText,
+                    onValueChange = viewModel::onJsonChanged,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 240.dp),
+                    textStyle = TextStyle(
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    placeholder = {
+                        Text(
+                            text = "{\"deckName\": \"...\", \"cards\": [...]}",
+                            style = TextStyle(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            ),
+                        )
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                    ),
+                )
+            }
+
+            // Botões Rápidos de Ação ("Colar" e "Arquivo") no formato de pílula total (999.dp)
+            val buttonBgColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.65f else 0.75f)
+            val buttonBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.50f)
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                FilledTonalButton(
+                Surface(
                     onClick = {
                         val clipboardText = clipboardManager.getText()?.text.orEmpty()
                         if (clipboardText.isNotBlank()) {
@@ -208,66 +225,79 @@ fun ImportScreen(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
+                        .height(44.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    color = buttonBgColor,
+                    border = BorderStroke(1.dp, buttonBorderColor),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.ContentPaste,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Colar",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ContentPaste,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Colar",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
 
-                FilledTonalButton(
+                Surface(
                     onClick = {
                         documentPicker.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
+                        .height(44.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    color = buttonBgColor,
+                    border = BorderStroke(1.dp, buttonBorderColor),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.FileOpen,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Arquivo",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.FileOpen,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Arquivo",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
             }
 
-            // Card de Validação (.row)
+            // Card de Validação
             if (parsedDeck != null) {
                 val languageText = when (parsedDeck.language?.trim()?.lowercase()) {
                     "es", "espanhol" -> "Espanhol"
                     else -> "Inglês"
                 }
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.55f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -294,7 +324,7 @@ fun ImportScreen(
                             )
                             Text(
                                 text = "\"${parsedDeck.deckName}\" · ${parsedDeck.cards.size} cards · $languageText",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -302,20 +332,29 @@ fun ImportScreen(
                 }
             }
 
-            // Categoria (opcional)
+            // Categoria (opcional) com cantos de 16dp e ícone de pasta
             OutlinedTextField(
                 value = state.categoryName,
                 onValueChange = viewModel::onCategoryChanged,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Categoria (opcional)") },
+                placeholder = { Text("Ex: Vocabulário, Viagem...", fontSize = 14.sp) },
                 singleLine = true,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(16.dp),
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Folder,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.55f),
                 ),
             )
 
@@ -331,22 +370,24 @@ fun ImportScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            // Botão Importar Baralho (.btn-primary)
+            // Botão Primário Importar Baralho no formato de pílula total (999.dp)
             Button(
                 onClick = viewModel::importDeck,
                 enabled = !state.isSaving && state.jsonText.isNotBlank(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(14.dp),
+                    .height(50.dp),
+                shape = RoundedCornerShape(999.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 ),
             ) {
                 if (state.isSaving) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(22.dp),
                         color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 2.dp,
                     )
@@ -361,7 +402,7 @@ fun ImportScreen(
                         text = "Importar baralho",
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                         ),
                     )
                 }
@@ -371,15 +412,39 @@ fun ImportScreen(
         }
     }
 
-    // Diálogo de Baralho Duplicado
+    // Diálogo de Baralho Duplicado no padrão Onyx
     state.duplicateDeckName?.let { name ->
         AlertDialog(
             onDismissRequest = { viewModel.resolveDuplicate(DuplicateAction.CANCEL) },
-            title = { Text("Baralho já existe") },
-            text = { Text("Já existe um baralho chamado \"$name\". O que deseja fazer?") },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = if (isDark) Color(0xFF201F22) else MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    text = "Baralho já existe",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            text = {
+                Text(
+                    text = "Já existe um baralho chamado \"$name\". O que deseja fazer?",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             confirmButton = {
-                TextButton(onClick = { viewModel.resolveDuplicate(DuplicateAction.REPLACE) }) {
-                    Text("Substituir")
+                Button(
+                    onClick = { viewModel.resolveDuplicate(DuplicateAction.REPLACE) },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                ) {
+                    Text("Substituir", fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -387,11 +452,40 @@ fun ImportScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    TextButton(onClick = { viewModel.resolveDuplicate(DuplicateAction.KEEP_BOTH) }) {
-                        Text("Manter os dois", maxLines = 1, softWrap = false)
+                    Surface(
+                        onClick = { viewModel.resolveDuplicate(DuplicateAction.KEEP_BOTH) },
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.65f else 0.75f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.50f)),
+                        modifier = Modifier.height(40.dp),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        ) {
+                            Text(
+                                text = "Manter os dois",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
-                    TextButton(onClick = { viewModel.resolveDuplicate(DuplicateAction.CANCEL) }) {
-                        Text("Cancelar", maxLines = 1, softWrap = false)
+
+                    TextButton(
+                        onClick = { viewModel.resolveDuplicate(DuplicateAction.CANCEL) },
+                        shape = RoundedCornerShape(999.dp),
+                    ) {
+                        Text(
+                            text = "Cancelar",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 }
             },
