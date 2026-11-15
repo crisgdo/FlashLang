@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -77,6 +78,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -104,6 +106,7 @@ import androidx.compose.material.icons.outlined.SlowMotionVideo
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import com.cristiano.flashlang.data.model.Card as FlashCard
 import com.cristiano.flashlang.data.importer.ClozeText
@@ -329,6 +332,7 @@ fun StudyScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
+                        .heightIn(min = 440.dp)
                         .padding(top = 12.dp),
                 )
 
@@ -356,6 +360,32 @@ fun StudyScreen(
                         enabled = !state.isSaving,
                         onRate = viewModel::rateCurrentCard,
                     )
+                } else {
+                    Button(
+                        onClick = { if (!state.isSaving) viewModel.flipCard() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Visibility,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Mostrar resposta",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -902,6 +932,57 @@ private fun VoiceBottomSheet(
 }
 
 @Composable
+private fun SoundWaveformVisualizer(
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val barHeights = listOf(8.dp, 16.dp, 12.dp, 22.dp, 14.dp, 8.dp)
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        barHeights.forEach { height ->
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(height)
+                    .clip(RoundedCornerShape(1.5.dp))
+                    .background(color),
+            )
+        }
+    }
+}
+
+private fun highlightTargetTerm(
+    sentence: String,
+    targetTerm: String,
+    highlightColor: Color,
+): AnnotatedString {
+    val cleanSentence = sentence.trim()
+    val cleanTerm = targetTerm.trim()
+    if (cleanTerm.isBlank()) return AnnotatedString(cleanSentence)
+
+    val startIndex = cleanSentence.indexOf(cleanTerm, ignoreCase = true)
+    if (startIndex < 0) return AnnotatedString(cleanSentence)
+
+    val endIndex = startIndex + cleanTerm.length
+    return buildAnnotatedString {
+        append(cleanSentence.substring(0, startIndex))
+        withStyle(
+            SpanStyle(
+                color = highlightColor,
+                fontWeight = FontWeight.Bold,
+                textDecoration = TextDecoration.Underline,
+            )
+        ) {
+            append(cleanSentence.substring(startIndex, endIndex))
+        }
+        append(cleanSentence.substring(endIndex))
+    }
+}
+
+@Composable
 @OptIn(ExperimentalLayoutApi::class)
 private fun StudyCard(
     card: FlashCard,
@@ -1355,42 +1436,104 @@ private fun StudyCard(
                             color = MaterialTheme.colorScheme.surfaceContainerHighest,
                         ) {
                             Text(
-                                if (card.type == "word") "Palavra" else "Expressão",
-                                style = MaterialTheme.typography.labelMedium,
+                                text = if (card.type == "word") "Palavra" else "Expressão",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             )
                         }
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
                             onClick = { onSpeak(card.term) },
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Outlined.VolumeUp,
-                                contentDescription = "Ouvir",
+                                contentDescription = "Ouvir termo",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(8.dp).size(20.dp),
                             )
                         }
                     }
+
                     Column(
-                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false).padding(vertical = 24.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .padding(vertical = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            card.term,
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold,
+                            text = card.term,
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = 40.sp,
+                                letterSpacing = (-0.5).sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                        )
+
+                        card.ipa?.takeIf(String::isNotBlank)?.let { ipa ->
+                            Text(
+                                text = ipa,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontSize = 16.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                                ),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            onClick = { onSpeak(card.term) },
+                            modifier = Modifier.padding(top = 10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                SoundWaveformVisualizer(color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    text = "Ouvir pronúncia",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp, bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.TouchApp,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "Toque no cartão para revelar a resposta",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                             textAlign = TextAlign.Center,
                         )
                     }
-                    Text(
-                        "Toque no cartão para conferir",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
                 } else {
                     Column(
                         modifier = Modifier
@@ -1474,54 +1617,81 @@ private fun StudyCard(
                         )
 
                         if (card.example.isNotBlank()) {
-                            Column(
+                            Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onSpeak(card.example) }
                                     .padding(vertical = 4.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(
-                                        Icons.Outlined.FormatQuote,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    Text(
-                                        "Exemplo",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                    Spacer(Modifier.weight(1f))
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                                        onClick = { onSpeak(card.example) },
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {
-                                        Icon(
-                                            Icons.AutoMirrored.Outlined.VolumeUp,
-                                            contentDescription = "Ouvir frase de exemplo",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(6.dp).size(18.dp),
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.FormatQuote,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Text(
+                                                text = "EXEMPLO CONTEXTUAL",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    letterSpacing = 1.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.sp,
+                                                ),
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            onClick = { onSpeak(card.example) },
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
+                                                contentDescription = "Ouvir frase de exemplo",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(6.dp).size(16.dp),
+                                            )
+                                        }
+                                    }
+
+                                    Text(
+                                        text = highlightTargetTerm(
+                                            sentence = card.example,
+                                            targetTerm = card.term,
+                                            highlightColor = MaterialTheme.colorScheme.primary,
+                                        ),
+                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                            fontWeight = FontWeight.Medium,
+                                            lineHeight = 22.sp,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+
+                                    if (card.exampleTranslation.isNotBlank()) {
+                                        Text(
+                                            text = card.exampleTranslation,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                lineHeight = 20.sp,
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                }
-                                Text(
-                                    card.example,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                if (card.exampleTranslation.isNotBlank()) {
-                                    Text(
-                                        card.exampleTranslation,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
                                 }
                             }
                         }
