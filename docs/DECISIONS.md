@@ -56,6 +56,11 @@ App Android pessoal de flashcards para inglês e espanhol. O usuário gera baral
 - Nome sugerido dos arquivos: `flashlang-backup-AAAA-MM-DD.json`.
 - **Compartilhamento usa FileProvider.** Os arquivos temporários são gravados em `cacheDir/exports/` por uma **função única**, usada tanto pela exportação de um baralho quanto pelos backups. O XML do FileProvider declara `<cache-path name="exports" path="exports/" />`. Gravar em qualquer outra pasta do cache causa o erro "Failed to find configured root".
 - Os arquivos antigos de `exports/` são apagados antes de gravar um novo.
+- **Backup em nuvem (Google Drive REST API v3):**
+  - Dependências enxutas: `play-services-auth:21.5.0` usando exclusivamente `Identity.getAuthorizationClient()` (escopo único `https://www.googleapis.com/auth/drive.file`, **sem** `GoogleSignInClient`) e `okhttp:4.12.0` com `kotlinx.serialization` (**sem** `google-api-services-drive` nem `google-services.json`/Client Secret no repositório).
+  - Estratégia de pasta visível e arquivo único: `Meu Drive / FlashLang / flashlang-backup.json` (`POST uploadType=multipart` na primeira gravação e `PATCH uploadType=media` nas atualizações seguintes, preservando o histórico nativo de versões do Drive).
+  - Reutilização total do motor local: `BackupService.createExport(BackupScope.ALL, includeProgress)` no upload e `BackupService.prepareRestore` / `restore` (com prévia e resolução de conflitos) após confirmação do usuário no download.
+  - Persistência mínima e segura: `SharedPreferences` (`flashlang_google_drive_backup`) salva apenas e-mail, `folderId`, `backupFileId` e timestamp do último backup; o *access token* nunca é persistido em disco e é renovado sob demanda (`clearToken` + 1 retry em HTTP 401; `revokeAccess` ao desconectar).
 
 ## 6. Cards de lacuna (cloze)
 

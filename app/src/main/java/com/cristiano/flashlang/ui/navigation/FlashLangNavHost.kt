@@ -34,6 +34,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.cristiano.flashlang.data.backup.BackupService
 import com.cristiano.flashlang.data.backup.RoomBackupDataStore
+import com.cristiano.flashlang.data.backup.drive.GoogleDriveBackupRepository
+import com.cristiano.flashlang.data.backup.drive.GoogleDriveRestClient
+import com.cristiano.flashlang.data.backup.drive.OkHttpDriveHttpTransport
+import com.cristiano.flashlang.data.backup.drive.PlayServicesGoogleDriveAuthClient
+import com.cristiano.flashlang.data.backup.drive.SharedPreferencesGoogleDriveMetadataStore
 import com.cristiano.flashlang.data.exporter.DeckExporter
 import com.cristiano.flashlang.data.exporter.createJsonShareChooser
 import com.cristiano.flashlang.data.exporter.writeShareableExport
@@ -159,7 +164,19 @@ fun FlashLangNavHost(
             }
             composable(Routes.BACKUP) {
                 val backupService = remember(database) { BackupService(RoomBackupDataStore(database)) }
-                val backupViewModel: BackupViewModel = viewModel(factory = BackupViewModel.Factory(backupService))
+                val driveAuthClient = remember(context) { PlayServicesGoogleDriveAuthClient(context) }
+                val driveRepository = remember(context) {
+                    val metadataStore = SharedPreferencesGoogleDriveMetadataStore(context)
+                    val restClient = GoogleDriveRestClient(OkHttpDriveHttpTransport())
+                    GoogleDriveBackupRepository(restClient, metadataStore)
+                }
+                val backupViewModel: BackupViewModel = viewModel(
+                    factory = BackupViewModel.Factory(
+                        service = backupService,
+                        driveRepository = driveRepository,
+                        driveAuthClient = driveAuthClient,
+                    ),
+                )
                 BackupScreen(
                     viewModel = backupViewModel,
                     onBack = null,

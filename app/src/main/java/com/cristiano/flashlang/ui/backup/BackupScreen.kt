@@ -1,11 +1,15 @@
 package com.cristiano.flashlang.ui.backup
 
+import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,7 +17,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,9 +66,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -86,7 +93,6 @@ import com.cristiano.flashlang.data.exporter.writeShareableExport
 import com.cristiano.flashlang.ui.components.OnyxHairlineCard
 import com.cristiano.flashlang.ui.components.OnyxHairlinePillButton
 import com.cristiano.flashlang.ui.components.OnyxHorizontalDivider
-import com.cristiano.flashlang.ui.components.OnyxMicroTag
 import com.cristiano.flashlang.ui.components.OnyxPrimaryPillButton
 import com.cristiano.flashlang.ui.components.OnyxSectionEyebrow
 import com.cristiano.flashlang.ui.components.OnyxVerticalDivider
@@ -115,6 +121,26 @@ fun BackupScreen(
     var fileJson by remember { mutableStateOf<String?>(null) }
     val onyx = MaterialTheme.onyxColors
     val isLocalPrimary = isLocalExportPrimaryCta(state.googleDriveState)
+
+    val driveAuthLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        viewModel.onDriveAuthResolutionResult(
+            succeeded = result.resultCode == Activity.RESULT_OK,
+            data = result.data,
+        )
+    }
+
+    LaunchedEffect(state.pendingDriveAuthIntent) {
+        val pendingIntent = state.pendingDriveAuthIntent ?: return@LaunchedEffect
+        viewModel.consumeDriveAuthIntent()
+        runCatching {
+            val request = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+            driveAuthLauncher.launch(request)
+        }.onFailure {
+            viewModel.onDriveAuthResolutionResult(succeeded = false, data = null)
+        }
+    }
 
     val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val content = fileJson
@@ -233,14 +259,14 @@ fun BackupScreen(
                     StoredDataStrip(counts = state.counts)
                 }
 
-                // 2. Google Drive (preparado para feat/google-drive-backup, sem dados fictícios)
+                // 2. Google Drive (OAuth drive.file + REST API v3)
                 item(key = "google-drive") {
                     GoogleDriveBackupCard(
                         driveState = state.googleDriveState,
-                        onConnect = {},
-                        onDisconnect = {},
-                        onBackupNow = {},
-                        onRestoreFromDrive = {},
+                        onConnect = viewModel::connectGoogleDrive,
+                        onDisconnect = viewModel::disconnectGoogleDrive,
+                        onBackupNow = { viewModel.backupToGoogleDrive(includeProgress) },
+                        onRestoreFromDrive = viewModel::requestRestoreFromGoogleDrive,
                     )
                 }
 
@@ -293,6 +319,16 @@ fun BackupScreen(
                 )
             }
         }
+    }
+
+    // Diálogo de confirmação antes de baixar e restaurar do Google Drive
+    state.driveRestoreConfirmation?.let { confirmation ->
+        DriveRestoreConfirmDialog(
+            folderPath = state.googleDriveState.folderPath,
+            modifiedTimeLabel = confirmation.modifiedTimeLabel,
+            onConfirm = viewModel::confirmRestoreFromGoogleDrive,
+            onDismiss = viewModel::dismissDriveRestoreConfirmation,
+        )
     }
 
     // Modal Customizado "Exportação Pronta"
@@ -446,7 +482,6 @@ private fun StoredDataMetricCell(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GoogleDriveBackupCard(
     driveState: GoogleDriveBackupState,
@@ -456,6 +491,7 @@ private fun GoogleDriveBackupCard(
     onRestoreFromDrive: () -> Unit,
 ) {
     val onyx = MaterialTheme.onyxColors
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val isConnected = driveState is GoogleDriveBackupState.Connected
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -465,107 +501,83 @@ private fun GoogleDriveBackupCard(
             containerColor = onyx.canvas,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-            ) {
-                if (isConnected) {
-                    Box(
-                        modifier = Modifier
-                            .width(2.5.dp)
-                            .fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.primary),
-                    )
-                }
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    // Cabeçalho da conta (sem dados fictícios em ComingSoon/Disconnected)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            if (isConnected) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary),
-                                )
-                            }
-                            Icon(
-                                imageVector = if (isConnected) Icons.Outlined.CloudDone else Icons.Outlined.CloudQueue,
-                                contentDescription = null,
-                                tint = if (isConnected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
+                    .drawBehind {
+                        if (isConnected) {
+                            drawRect(
+                                color = primaryAccent,
+                                topLeft = Offset.Zero,
+                                size = Size(width = 2.5.dp.toPx(), height = size.height),
                             )
-                            Text(
-                                text = when (driveState) {
-                                    GoogleDriveBackupState.ComingSoon -> "Google Drive"
-                                    GoogleDriveBackupState.Disconnected -> "Conta não conectada"
-                                    is GoogleDriveBackupState.Connected -> driveState.accountEmail
-                                },
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (driveState is GoogleDriveBackupState.ComingSoon) {
-                                OnyxMicroTag(text = "EM BREVE")
-                            }
-                        }
-
-                        when (driveState) {
-                            GoogleDriveBackupState.ComingSoon -> Unit
-                            GoogleDriveBackupState.Disconnected -> {
-                                TextButton(
-                                    onClick = onConnect,
-                                    shape = RoundedCornerShape(999.dp),
-                                ) {
-                                    Text(
-                                        text = "Conectar",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                            is GoogleDriveBackupState.Connected -> {
-                                TextButton(
-                                    onClick = onDisconnect,
-                                    shape = RoundedCornerShape(999.dp),
-                                ) {
-                                    Text(
-                                        text = "Desconectar",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
                         }
                     }
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Cabeçalho da conta
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (isConnected) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(primaryAccent),
+                            )
+                        }
+                        Icon(
+                            imageVector = if (isConnected) Icons.Outlined.CloudDone else Icons.Outlined.CloudQueue,
+                            contentDescription = null,
+                            tint = if (isConnected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = when (driveState) {
+                                is GoogleDriveBackupState.Disconnected -> "Conta não conectada"
+                                is GoogleDriveBackupState.Connected -> driveState.accountEmail
+                            },
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
 
-                    OnyxHorizontalDivider(color = onyx.subtleRule)
+                    if (driveState is GoogleDriveBackupState.Connected) {
+                        TextButton(
+                            onClick = onDisconnect,
+                            enabled = !driveState.isSyncing,
+                            shape = RoundedCornerShape(999.dp),
+                        ) {
+                            Text(
+                                text = "Desconectar",
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
 
-                    // Caminho da pasta e status honesto
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
+                OnyxHorizontalDivider(color = onyx.subtleRule)
+
+                // Caminho visível e status em duas linhas limpas (sem '·' órfão)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Folder,
@@ -578,19 +590,14 @@ private fun GoogleDriveBackupCard(
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                    }
+                    if (driveState is GoogleDriveBackupState.Connected) {
                         Text(
-                            text = "·",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = when (driveState) {
-                                GoogleDriveBackupState.ComingSoon -> "Em breve"
-                                GoogleDriveBackupState.Disconnected -> "Desconectado"
-                                is GoogleDriveBackupState.Connected -> {
-                                    val label = driveState.lastBackupLabel ?: "nunca"
-                                    "Último backup: $label"
-                                }
+                            text = if (driveState.isSyncing && !driveState.syncStatusLabel.isNullOrBlank()) {
+                                driveState.syncStatusLabel
+                            } else {
+                                val label = driveState.lastBackupLabel ?: "Nenhum backup ainda"
+                                "Último backup: $label"
                             },
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 12.sp,
@@ -599,65 +606,88 @@ private fun GoogleDriveBackupCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
 
-                    // Área de ações preparada para os 3 estados
-                    when (driveState) {
-                        is GoogleDriveBackupState.Connected -> {
-                            FlowRow(
+                // Ações do Google Drive (sem IntrinsicSize.Min + FlowRow weight)
+                when (driveState) {
+                    is GoogleDriveBackupState.Disconnected -> {
+                        OnyxHairlinePillButton(
+                            text = if (driveState.isConnecting) "Conectando..." else "Conectar Google Drive",
+                            onClick = onConnect,
+                            enabled = !driveState.isConnecting,
+                            icon = Icons.Outlined.CloudUpload,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    is GoogleDriveBackupState.Connected -> {
+                        val isUploading = driveState.isSyncing &&
+                            driveState.syncStatusLabel?.contains("Enviando", ignoreCase = true) == true
+                        if (driveState.isSyncing && !isUploading) {
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                maxItemsInEachRow = 2,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                OnyxPrimaryPillButton(
-                                    text = "Fazer backup agora",
-                                    onClick = onBackupNow,
-                                    enabled = !driveState.isSyncing,
-                                    icon = Icons.Outlined.CloudUpload,
-                                    modifier = Modifier.weight(1f),
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = primaryAccent,
                                 )
-                                OnyxHairlinePillButton(
-                                    text = "Restaurar do Drive",
-                                    onClick = onRestoreFromDrive,
-                                    enabled = !driveState.isSyncing,
-                                    icon = Icons.Outlined.CloudDownload,
-                                    modifier = Modifier.weight(1f),
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = driveState.syncStatusLabel ?: "Sincronizando...",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
-
-                        GoogleDriveBackupState.ComingSoon -> {
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                maxItemsInEachRow = 2,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                OnyxHairlinePillButton(
-                                    text = "Fazer backup agora",
-                                    onClick = {},
-                                    enabled = false,
-                                    icon = Icons.Outlined.CloudUpload,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                OnyxHairlinePillButton(
-                                    text = "Restaurar do Drive",
-                                    onClick = {},
-                                    enabled = false,
-                                    icon = Icons.Outlined.CloudDownload,
-                                    modifier = Modifier.weight(1f),
-                                )
+                        val fontScale = LocalDensity.current.fontScale
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val useSideBySide = maxWidth >= 340.dp && fontScale <= 1.05f
+                            if (useSideBySide) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    OnyxPrimaryPillButton(
+                                        text = "Fazer backup agora",
+                                        onClick = onBackupNow,
+                                        enabled = !driveState.isSyncing,
+                                        loading = isUploading,
+                                        icon = Icons.Outlined.CloudUpload,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    OnyxHairlinePillButton(
+                                        text = "Restaurar do Drive",
+                                        onClick = onRestoreFromDrive,
+                                        enabled = !driveState.isSyncing,
+                                        icon = Icons.Outlined.CloudDownload,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            } else {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    OnyxPrimaryPillButton(
+                                        text = "Fazer backup agora",
+                                        onClick = onBackupNow,
+                                        enabled = !driveState.isSyncing,
+                                        loading = isUploading,
+                                        icon = Icons.Outlined.CloudUpload,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    OnyxHairlinePillButton(
+                                        text = "Restaurar do Drive",
+                                        onClick = onRestoreFromDrive,
+                                        enabled = !driveState.isSyncing,
+                                        icon = Icons.Outlined.CloudDownload,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                             }
-                        }
-
-                        GoogleDriveBackupState.Disconnected -> {
-                            OnyxHairlinePillButton(
-                                text = "Conectar Google Drive",
-                                onClick = onConnect,
-                                enabled = false,
-                                icon = Icons.Outlined.CloudUpload,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
                         }
                     }
                 }
@@ -783,6 +813,86 @@ private fun LocalBackupCard(
                         icon = Icons.Outlined.FileDownload,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DriveRestoreConfirmDialog(
+    folderPath: String,
+    modifiedTimeLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0x9E05060C))
+                .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .clickable(enabled = false) {},
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.onyxColors.hairlineBorder),
+                shadowElevation = 16.dp,
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Restaurar do Google Drive?",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = buildAnnotatedString {
+                                append("Será baixado o arquivo ")
+                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
+                                    append("flashlang-backup.json")
+                                }
+                                append(" da pasta $folderPath.\n")
+                                append("Última modificação: $modifiedTimeLabel.")
+                            },
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 14.sp,
+                                lineHeight = 21.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OnyxPrimaryPillButton(
+                            text = "Baixar e visualizar",
+                            onClick = onConfirm,
+                            icon = Icons.Outlined.CloudDownload,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OnyxHairlinePillButton(
+                            text = "Cancelar",
+                            onClick = onDismiss,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
