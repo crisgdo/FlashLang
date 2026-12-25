@@ -117,7 +117,8 @@ App Android pessoal de flashcards para inglês e espanhol. O usuário gera baral
 
 ## 11. Release e segurança
 
-- Keystore (`.jks`) e senhas **fora** da pasta do projeto e fora do Git. Assinar pelo assistente do Android Studio (Generate Signed App Bundle / APK).
+- Keystore (`.jks`) e senhas **fora** da pasta do projeto e fora do Git. Assinatura de release condicional via `keystore.properties` (ignorado junto com `*.jks`, `*.keystore` e `*.p12` no `.gitignore`): se o arquivo não existir, o build/sincronização continua funcionando normalmente para quem clonar o repositório.
+- Regras R8/ProGuard cirúrgicas em `app/proguard-rules.pro`: `isMinifyEnabled = true` e `isShrinkResources = true` ativos em `release`, mantendo `SourceFile,LineNumberTable`, `RuntimeVisibleAnnotations,AnnotationDefault` e retenção explícita de classes `@kotlinx.serialization.Serializable`, `Companion.serializer(...)` e `**$$serializer` de `com.cristiano.flashlang.**` (Backup, Importação/Exportação e DTOs do Google Drive), sem `-dontobfuscate`.
 - Nada de chave de API no app. O app não tem backend nem rede, exceto vozes online do mecanismo do sistema.
 - Verificar antes de cada push que não há `.jks`, `keystore` nem `local.properties` versionados.
 - `versionCode` e `versionName` só mudam ao publicar uma versão nova.

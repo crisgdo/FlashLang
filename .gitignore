@@ -20,3 +20,9 @@ context-*.md
 .idea/
 *.iml
 .idx/
+
+# Assinatura de release e keystores
+keystore.properties
+*.jks
+*.keystore
+*.p12
