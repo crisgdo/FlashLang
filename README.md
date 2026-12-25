@@ -302,4 +302,4 @@ O projeto é desenvolvido de forma incremental seguindo as diretrizes em [`AGENT
 
 ## Licença
 
-Distribuído sob a licença **MIT**. Consulte o arquivo [LICENSE](LICENSE) para mais detalhes.
+Distribuído sob a licença **MIT**. Consulte o arquivo [LICENSE.md](LICENSE.md) para mais detalhes.
