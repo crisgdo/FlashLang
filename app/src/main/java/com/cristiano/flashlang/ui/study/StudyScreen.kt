@@ -156,6 +156,7 @@ fun StudyScreen(
         )
     }
     var studyMode by remember(state.deckId) { mutableStateOf(deckPreferences.getMode(state.deckId)) }
+    val isInvertedMode = studyMode == StudyMode.INVERTED
     var autoplayEnabled by remember(state.deckId) { mutableStateOf(deckPreferences.isAutoplayEnabled(state.deckId)) }
     var wordRevealed by rememberSaveable(state.deckId, currentCard?.id) { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -192,11 +193,13 @@ fun StudyScreen(
         autoplayEnabled,
         speechEngineState.isReady,
     ) {
-        if (!speechEngineState.isReady || !autoplayEnabled || studyMode != StudyMode.PRONUNCIATION) return@LaunchedEffect
+        if (!speechEngineState.isReady) return@LaunchedEffect
         val card = currentCard ?: return@LaunchedEffect
         when {
-            card.format == "cloze" && state.isFlipped -> speechController.speak(ClozeText.fillFirstGap(card.example, card.term))
-            card.format == "basic" && !state.isFlipped -> speechController.speak(card.term)
+            shouldAutoplayOnBack(studyMode, autoplayEnabled, card.format, state.isFlipped) ->
+                speechController.speak(ClozeText.fillFirstGap(card.example, card.term))
+            shouldAutoplayOnFront(studyMode, autoplayEnabled, card.format, state.isFlipped) ->
+                speechController.speak(card.term)
         }
     }
 
@@ -339,6 +342,7 @@ fun StudyScreen(
                     card = card,
                     isFlipped = state.isFlipped,
                     pronunciationMode = studyMode == StudyMode.PRONUNCIATION,
+                    isInvertedMode = isInvertedMode,
                     wordRevealed = wordRevealed,
                     onClick = { if (!state.isSaving) viewModel.flipCard() },
                     onSpeak = { text -> speak(text) },
@@ -410,6 +414,10 @@ fun StudyScreen(
         StudyModeBottomSheet(
             currentMode = studyMode,
             onSelectMode = { mode ->
+                if (mode != studyMode) {
+                    speechController.stop()
+                    wordRevealed = false
+                }
                 studyMode = mode
                 deckPreferences.setMode(state.deckId, mode)
                 showStudyModeDialog = false
@@ -1163,6 +1171,7 @@ private fun StudyCard(
     card: FlashCard,
     isFlipped: Boolean,
     pronunciationMode: Boolean,
+    isInvertedMode: Boolean,
     wordRevealed: Boolean,
     onClick: () -> Unit,
     onSpeak: (String) -> Unit,
@@ -1172,6 +1181,7 @@ private fun StudyCard(
 ) {
     val rotation by animateFloatAsState(if (isFlipped) 180f else 0f, label = "cardFlip")
     val cardShape = RoundedCornerShape(24.dp)
+    val showInvertedBasic = shouldRenderInvertedCard(isInvertedMode, card.format)
 
     Box(
         modifier = modifier,
@@ -1568,17 +1578,34 @@ private fun StudyCard(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             )
                         }
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            onClick = { onSpeak(card.term) },
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.VolumeUp,
-                                contentDescription = "Ouvir termo",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(8.dp).size(20.dp),
-                            )
+                        if (showInvertedBasic) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                            ) {
+                                Text(
+                                    text = "Invertido",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                )
+                            }
+                        } else {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                onClick = { onSpeak(card.term) },
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.VolumeUp,
+                                    contentDescription = "Ouvir termo",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(8.dp).size(20.dp),
+                                )
+                            }
                         }
                     }
 
@@ -1590,49 +1617,63 @@ private fun StudyCard(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = card.term,
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontSize = 34.sp,
-                                fontWeight = FontWeight.Bold,
-                                lineHeight = 40.sp,
-                                letterSpacing = (-0.5).sp,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                        )
-
-                        card.ipa?.takeIf(String::isNotBlank)?.let { ipa ->
+                        if (showInvertedBasic) {
                             Text(
-                                text = ipa,
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontSize = 16.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                                text = card.termTranslation,
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    fontSize = 34.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    lineHeight = 40.sp,
+                                    letterSpacing = (-0.5).sp,
                                 ),
+                                color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                             )
-                        }
+                        } else {
+                            Text(
+                                text = card.term,
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    fontSize = 34.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    lineHeight = 40.sp,
+                                    letterSpacing = (-0.5).sp,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                            )
 
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            onClick = { onSpeak(card.term) },
-                            modifier = Modifier.padding(top = 10.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                SoundWaveformVisualizer(color = MaterialTheme.colorScheme.primary)
+                            card.ipa?.takeIf(String::isNotBlank)?.let { ipa ->
                                 Text(
-                                    text = "Ouvir pronúncia",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                    text = ipa,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontSize = 16.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                                     ),
-                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = TextAlign.Center,
                                 )
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                onClick = { onSpeak(card.term) },
+                                modifier = Modifier.padding(top = 10.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    SoundWaveformVisualizer(color = MaterialTheme.colorScheme.primary)
+                                    Text(
+                                        text = "Ouvir pronúncia",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1706,17 +1747,32 @@ private fun StudyCard(
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center,
                             )
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.extendedColors.successContainer.copy(alpha = 0.6f),
-                            ) {
-                                Text(
-                                    card.termTranslation,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.extendedColors.onSuccessContainer,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                                )
+                            if (showInvertedBasic) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                ) {
+                                    Text(
+                                        card.termTranslation,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                    )
+                                }
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.extendedColors.successContainer.copy(alpha = 0.6f),
+                                ) {
+                                    Text(
+                                        card.termTranslation,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.extendedColors.onSuccessContainer,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                    )
+                                }
                             }
                         }
 

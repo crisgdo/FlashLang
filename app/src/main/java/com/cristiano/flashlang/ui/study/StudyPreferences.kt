@@ -24,6 +24,8 @@ class DeckStudyPreferences(private val store: StudyPreferenceStore) {
         store.putString(modeKey(deckId), mode.storedValue)
     }
 
+    fun isInvertedMode(deckId: Long): Boolean = getMode(deckId) == StudyMode.INVERTED
+
     fun isAutoplayEnabled(deckId: Long): Boolean = store.getString(autoplayKey(deckId)) != "false"
 
     fun setAutoplayEnabled(deckId: Long, enabled: Boolean) {
@@ -35,3 +37,26 @@ class DeckStudyPreferences(private val store: StudyPreferenceStore) {
 }
 
 fun pronunciationSlowRate(selectedRate: Float): Float = selectedRate * 0.6f
+
+fun shouldRenderInvertedCard(isInvertedMode: Boolean, cardFormat: String): Boolean =
+    isInvertedMode && cardFormat != "cloze"
+
+fun shouldAutoplayOnFront(
+    studyMode: StudyMode,
+    autoplayEnabled: Boolean,
+    cardFormat: String,
+    isFlipped: Boolean,
+): Boolean = autoplayEnabled &&
+    studyMode == StudyMode.PRONUNCIATION &&
+    cardFormat == "basic" &&
+    !isFlipped
+
+fun shouldAutoplayOnBack(
+    studyMode: StudyMode,
+    autoplayEnabled: Boolean,
+    cardFormat: String,
+    isFlipped: Boolean,
+): Boolean = autoplayEnabled &&
+    studyMode == StudyMode.PRONUNCIATION &&
+    cardFormat == "cloze" &&
+    isFlipped

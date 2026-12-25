@@ -36,6 +36,90 @@ class StudyPreferencesTest {
         assertEquals(listOf(0.75f, 1f, 1.25f), chosenRates)
     }
 
+    @Test
+    fun persistsInvertedModeAcrossPreferencesInstances() {
+        val store = FakeStudyPreferenceStore()
+        val initialPrefs = DeckStudyPreferences(store)
+
+        assertFalse(initialPrefs.isInvertedMode(42))
+        assertFalse(initialPrefs.isInvertedMode(99))
+
+        initialPrefs.setMode(42, StudyMode.INVERTED)
+        assertTrue(initialPrefs.isInvertedMode(42))
+        assertFalse(initialPrefs.isInvertedMode(99))
+
+        val reloadedPrefs = DeckStudyPreferences(store)
+        assertTrue(reloadedPrefs.isInvertedMode(42))
+        assertEquals(StudyMode.INVERTED, reloadedPrefs.getMode(42))
+        assertFalse(reloadedPrefs.isInvertedMode(99))
+
+        reloadedPrefs.setMode(42, StudyMode.STANDARD)
+        assertFalse(reloadedPrefs.isInvertedMode(42))
+
+        reloadedPrefs.setMode(42, StudyMode.PRONUNCIATION)
+        assertFalse(reloadedPrefs.isInvertedMode(42))
+    }
+
+    @Test
+    fun invertedModeAppliesOnlyToBasicCardsAndLeavesClozeUnchanged() {
+        assertTrue(shouldRenderInvertedCard(isInvertedMode = true, cardFormat = "basic"))
+        assertFalse(shouldRenderInvertedCard(isInvertedMode = false, cardFormat = "basic"))
+        assertFalse(shouldRenderInvertedCard(isInvertedMode = true, cardFormat = "cloze"))
+        assertFalse(shouldRenderInvertedCard(isInvertedMode = false, cardFormat = "cloze"))
+    }
+
+    @Test
+    fun autoplayOnFrontIsDisabledInInvertedMode() {
+        assertFalse(
+            shouldAutoplayOnFront(
+                studyMode = StudyMode.INVERTED,
+                autoplayEnabled = true,
+                cardFormat = "basic",
+                isFlipped = false,
+            ),
+        )
+        assertFalse(
+            shouldAutoplayOnFront(
+                studyMode = StudyMode.INVERTED,
+                autoplayEnabled = true,
+                cardFormat = "cloze",
+                isFlipped = false,
+            ),
+        )
+        assertTrue(
+            shouldAutoplayOnFront(
+                studyMode = StudyMode.PRONUNCIATION,
+                autoplayEnabled = true,
+                cardFormat = "basic",
+                isFlipped = false,
+            ),
+        )
+        assertFalse(
+            shouldAutoplayOnFront(
+                studyMode = StudyMode.PRONUNCIATION,
+                autoplayEnabled = true,
+                cardFormat = "basic",
+                isFlipped = true,
+            ),
+        )
+        assertTrue(
+            shouldAutoplayOnBack(
+                studyMode = StudyMode.PRONUNCIATION,
+                autoplayEnabled = true,
+                cardFormat = "cloze",
+                isFlipped = true,
+            ),
+        )
+        assertFalse(
+            shouldAutoplayOnBack(
+                studyMode = StudyMode.INVERTED,
+                autoplayEnabled = true,
+                cardFormat = "cloze",
+                isFlipped = true,
+            ),
+        )
+    }
+
     private class FakeStudyPreferenceStore : StudyPreferenceStore {
         private val values = mutableMapOf<String, String>()
         override fun getString(key: String): String? = values[key]
