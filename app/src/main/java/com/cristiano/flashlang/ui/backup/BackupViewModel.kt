@@ -103,6 +103,7 @@ data class BackupUiState(
     val isRestoring: Boolean = false,
     val export: BackupExport? = null,
     val restorePreview: BackupRestorePreview? = null,
+    val restoreSourceLabel: String? = null,
     val message: String? = null,
     val errorMessage: String? = null,
 )
@@ -156,11 +157,19 @@ class BackupViewModel(
         }
     }
 
-    fun prepareRestore(content: String) {
-        _state.update { it.copy(isRestoring = true, errorMessage = null, message = null, restorePreview = null) }
+    fun prepareRestore(content: String, sourceLabel: String = "Arquivo JSON local") {
+        _state.update { it.copy(isRestoring = true, errorMessage = null, message = null, restorePreview = null, restoreSourceLabel = null) }
         scope.launch {
             runCatching { backupService.prepareRestore(content) }
-                .onSuccess { preview -> _state.update { it.copy(isRestoring = false, restorePreview = preview) } }
+                .onSuccess { preview ->
+                    _state.update {
+                        it.copy(
+                            isRestoring = false,
+                            restorePreview = preview,
+                            restoreSourceLabel = sourceLabel,
+                        )
+                    }
+                }
                 .onFailure { exception ->
                     _state.update { it.copy(isRestoring = false, errorMessage = exception.message ?: "Não foi possível ler o arquivo de backup.") }
                 }
@@ -175,7 +184,13 @@ class BackupViewModel(
                 backupService.restore(preview, choice)
                 val counts = backupService.counts()
                 _state.update {
-                    it.copy(counts = counts, isRestoring = false, restorePreview = null, message = "Restauração concluída.")
+                    it.copy(
+                        counts = counts,
+                        isRestoring = false,
+                        restorePreview = null,
+                        restoreSourceLabel = null,
+                        message = "Restauração concluída.",
+                    )
                 }
             } catch (exception: Exception) {
                 _state.update { it.copy(isRestoring = false, errorMessage = exception.message ?: "Não foi possível restaurar o backup.") }
@@ -332,10 +347,16 @@ class BackupViewModel(
                 onSuccess = { token ->
                     val content = repository.downloadBackup(token, confirmation.fileId)
                     clearSyncingState()
-                    _state.update { it.copy(isRestoring = true, restorePreview = null) }
+                    _state.update { it.copy(isRestoring = true, restorePreview = null, restoreSourceLabel = null) }
                     runCatching { backupService.prepareRestore(content) }
                         .onSuccess { preview ->
-                            _state.update { it.copy(isRestoring = false, restorePreview = preview) }
+                            _state.update {
+                                it.copy(
+                                    isRestoring = false,
+                                    restorePreview = preview,
+                                    restoreSourceLabel = "Google Drive · ${confirmation.modifiedTimeLabel}",
+                                )
+                            }
                         }
                         .onFailure { exception ->
                             _state.update {
@@ -523,7 +544,7 @@ class BackupViewModel(
     }
 
     fun dismissExport() { _state.update { it.copy(export = null) } }
-    fun dismissRestorePreview() { _state.update { it.copy(restorePreview = null) } }
+    fun dismissRestorePreview() { _state.update { it.copy(restorePreview = null, restoreSourceLabel = null) } }
     fun dismissMessages() { _state.update { it.copy(message = null, errorMessage = null) } }
 
     class Factory(

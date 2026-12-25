@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,16 +21,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudQueue
@@ -40,7 +45,6 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.HistoryEdu
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Style
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -86,6 +90,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cristiano.flashlang.data.backup.BackupCounts
 import com.cristiano.flashlang.data.backup.BackupExport
+import com.cristiano.flashlang.data.backup.BackupRestorePreview
 import com.cristiano.flashlang.data.backup.BackupScope
 import com.cristiano.flashlang.data.backup.RestoreConflictChoice
 import com.cristiano.flashlang.data.exporter.createJsonShareChooser
@@ -364,48 +369,25 @@ fun BackupScreen(
 
     // Diálogo de Prévia de Restauração
     state.restorePreview?.let { preview ->
-        AlertDialog(
-            onDismissRequest = viewModel::dismissRestorePreview,
-            shape = RoundedCornerShape(20.dp),
-            title = { Text("Restaurar backup?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("${preview.decks.size} baralhos, ${preview.cardCount} cards, ${preview.prompts.size} prompts")
-                    if (preview.conflictCount > 0) {
-                        Text("Conflitos com itens existentes: ${preview.conflictCount}.")
-                        TextButton(onClick = { viewModel.restore(RestoreConflictChoice.KEEP_BOTH) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Manter os dois (renomear com sufixo)")
-                        }
-                        TextButton(onClick = { confirmReplace = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Substituir")
-                        }
-                        TextButton(onClick = { viewModel.restore(RestoreConflictChoice.SKIP) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Pular conflitos")
-                        }
-                    } else {
-                        TextButton(onClick = { viewModel.restore(RestoreConflictChoice.KEEP_BOTH) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Restaurar")
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = viewModel::dismissRestorePreview) { Text("Cancelar") } },
+        RestoreBackupDialog(
+            preview = preview,
+            sourceLabel = state.restoreSourceLabel,
+            onKeepBoth = { viewModel.restore(RestoreConflictChoice.KEEP_BOTH) },
+            onSkip = { viewModel.restore(RestoreConflictChoice.SKIP) },
+            onRequestReplace = { confirmReplace = true },
+            onRestoreNoConflicts = { viewModel.restore(RestoreConflictChoice.KEEP_BOTH) },
+            onDismiss = viewModel::dismissRestorePreview,
         )
     }
 
     // Diálogo de Confirmação de Substituição
     if (confirmReplace) {
-        AlertDialog(
-            onDismissRequest = { confirmReplace = false },
-            shape = RoundedCornerShape(20.dp),
-            title = { Text("Confirmar substituição") },
-            text = { Text("Os baralhos e prompts existentes com o mesmo nome serão apagados e substituídos. Os cards dos baralhos substituídos também serão apagados.") },
-            confirmButton = {
-                TextButton(onClick = { confirmReplace = false; viewModel.restore(RestoreConflictChoice.REPLACE) }) {
-                    Text("Substituir", color = MaterialTheme.colorScheme.error)
-                }
+        ConfirmReplaceDialog(
+            onConfirm = {
+                confirmReplace = false
+                viewModel.restore(RestoreConflictChoice.REPLACE)
             },
-            dismissButton = { TextButton(onClick = { confirmReplace = false }) { Text("Cancelar") } },
+            onDismiss = { confirmReplace = false },
         )
     }
 }
@@ -813,6 +795,406 @@ private fun LocalBackupCard(
                         icon = Icons.Outlined.FileDownload,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RestoreBackupDialog(
+    preview: BackupRestorePreview,
+    sourceLabel: String?,
+    onKeepBoth: () -> Unit,
+    onSkip: () -> Unit,
+    onRequestReplace: () -> Unit,
+    onRestoreNoConflicts: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val onyx = MaterialTheme.onyxColors
+    val scrimInteraction = remember { MutableInteractionSource() }
+    val cardInteraction = remember { MutableInteractionSource() }
+    val deckLabel = if (preview.decks.size == 1) "baralho" else "baralhos"
+    val cardLabel = if (preview.cardCount == 1) "card" else "cards"
+    val promptLabel = if (preview.prompts.size == 1) "prompt" else "prompts"
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xB3000000))
+                .clickable(
+                    interactionSource = scrimInteraction,
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .clickable(
+                        interactionSource = cardInteraction,
+                        indication = null,
+                    ) {},
+                shape = RoundedCornerShape(20.dp),
+                color = onyx.overlay,
+                border = BorderStroke(1.dp, onyx.hairlineBorder),
+                tonalElevation = 0.dp,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    // Cabeçalho alinhado à esquerda
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Restaurar backup?",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = ArchivoFontFamily,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (!sourceLabel.isNullOrBlank()) {
+                            Text(
+                                text = sourceLabel,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 12.5.sp,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    // Resumo tabular e aviso de conflitos
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OnyxHairlineCard(
+                            shape = RoundedCornerShape(12.dp),
+                            containerColor = onyx.canvas,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RestoreSummaryMetricCell(
+                                    value = preview.decks.size,
+                                    label = deckLabel,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OnyxVerticalDivider(color = onyx.hairlineBorder)
+                                RestoreSummaryMetricCell(
+                                    value = preview.cardCount,
+                                    label = cardLabel,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OnyxVerticalDivider(color = onyx.hairlineBorder)
+                                RestoreSummaryMetricCell(
+                                    value = preview.prompts.size,
+                                    label = promptLabel,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+
+                        if (preview.conflictCount > 0) {
+                            val conflictText = if (preview.conflictCount == 1) {
+                                "1 conflito com item existente"
+                            } else {
+                                "${preview.conflictCount} conflitos com itens existentes"
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary),
+                                )
+                                Text(
+                                    text = conflictText,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    // Ações de resolução ou restauração direta
+                    if (preview.conflictCount > 0) {
+                        OnyxHairlineCard(
+                            shape = RoundedCornerShape(14.dp),
+                            containerColor = onyx.canvas,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            RestoreConflictOptionRow(
+                                title = "Manter os dois",
+                                subtitle = "Renomeia os itens do backup com sufixo",
+                                titleColor = MaterialTheme.colorScheme.primary,
+                                chevronColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                                onClick = onKeepBoth,
+                            )
+                            OnyxHorizontalDivider(color = onyx.subtleRule)
+                            RestoreConflictOptionRow(
+                                title = "Pular conflitos",
+                                subtitle = "Mantém seus itens atuais e importa só os novos",
+                                titleColor = MaterialTheme.colorScheme.onSurface,
+                                chevronColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                onClick = onSkip,
+                            )
+                            OnyxHorizontalDivider(color = onyx.subtleRule)
+                            RestoreConflictOptionRow(
+                                title = "Substituir existentes",
+                                subtitle = "Sobrescreve os itens atuais pelos do backup",
+                                titleColor = MaterialTheme.colorScheme.error,
+                                chevronColor = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                                onClick = onRequestReplace,
+                            )
+                        }
+                    } else {
+                        OnyxPrimaryPillButton(
+                            text = "Restaurar agora",
+                            onClick = onRestoreNoConflicts,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    // Botão Cancelar neutro
+                    NeutralCancelPillButton(onClick = onDismiss)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RestoreSummaryMetricCell(
+    value: Int,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = value.toString(),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = ArchivoFontFamily,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun RestoreConflictOptionRow(
+    title: String,
+    subtitle: String,
+    titleColor: Color,
+    chevronColor: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = titleColor,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = Icons.Outlined.ChevronRight,
+            contentDescription = null,
+            tint = chevronColor,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
+private fun NeutralCancelPillButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val onyx = MaterialTheme.onyxColors
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(999.dp),
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        border = BorderStroke(1.dp, onyx.hairlineBorder),
+        tonalElevation = 0.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Text(
+                text = "Cancelar",
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConfirmReplaceDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val onyx = MaterialTheme.onyxColors
+    val scrimInteraction = remember { MutableInteractionSource() }
+    val cardInteraction = remember { MutableInteractionSource() }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xB3000000))
+                .clickable(
+                    interactionSource = scrimInteraction,
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .clickable(
+                        interactionSource = cardInteraction,
+                        indication = null,
+                    ) {},
+                shape = RoundedCornerShape(20.dp),
+                color = onyx.overlay,
+                border = BorderStroke(1.dp, onyx.hairlineBorder),
+                tonalElevation = 0.dp,
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Confirmar substituição",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = ArchivoFontFamily,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Os baralhos e prompts existentes com o mesmo nome serão apagados e substituídos. Os cards dos baralhos substituídos também serão apagados.",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 13.5.sp,
+                                lineHeight = 20.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            onClick = onConfirm,
+                            shape = RoundedCornerShape(999.dp),
+                            color = onyx.canvas,
+                            contentColor = MaterialTheme.colorScheme.error,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                            tonalElevation = 0.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            ) {
+                                Text(
+                                    text = "Substituir existentes",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+
+                        NeutralCancelPillButton(onClick = onDismiss)
+                    }
                 }
             }
         }

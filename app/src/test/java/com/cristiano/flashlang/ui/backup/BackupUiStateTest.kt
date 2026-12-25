@@ -257,7 +257,34 @@ class BackupUiStateTest {
             vm.confirmRestoreFromGoogleDrive()
             assertNull(vm.state.value.driveRestoreConfirmation)
             assertNotNull(vm.state.value.restorePreview)
+            assertEquals("Google Drive · hoje, 16:30", vm.state.value.restoreSourceLabel)
             assertEquals(1, vm.state.value.restorePreview?.cardCount)
+
+            vm.dismissRestorePreview()
+            assertNull(vm.state.value.restorePreview)
+            assertNull(vm.state.value.restoreSourceLabel)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun prepareRestore_setsLocalSourceLabelAndClearsOnDismiss() = runBlocking {
+        val service = BackupService(InMemoryBackupDataStore(), clock = fixedClock)
+        val localJson = service
+            .createExport(com.cristiano.flashlang.data.backup.BackupScope.ALL, includeProgress = true)
+            .json
+        val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
+        try {
+            val vm = BackupViewModel(service, clock = fixedClock, zoneId = ZoneOffset.UTC, coroutineScope = scope)
+            vm.prepareRestore(localJson)
+
+            assertNotNull(vm.state.value.restorePreview)
+            assertEquals("Arquivo JSON local", vm.state.value.restoreSourceLabel)
+
+            vm.dismissRestorePreview()
+            assertNull(vm.state.value.restorePreview)
+            assertNull(vm.state.value.restoreSourceLabel)
         } finally {
             scope.cancel()
         }
