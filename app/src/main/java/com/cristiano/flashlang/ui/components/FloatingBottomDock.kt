@@ -83,6 +83,13 @@ sealed class DockTab(
     }
 }
 
+val FloatingBottomDockHeight = 70.dp
+val FloatingBottomDockHorizontalMargin = 16.dp
+val FloatingBottomDockVerticalMargin = 14.dp
+val FloatingBottomDockSnackbarGap = 14.dp
+val FloatingBottomDockSnackbarBottomPadding =
+    FloatingBottomDockHeight + FloatingBottomDockVerticalMargin + FloatingBottomDockSnackbarGap
+
 @Composable
 fun FloatingBottomDock(
     currentRoute: String,
@@ -109,7 +116,7 @@ fun FloatingBottomDock(
 
     val baseModifier = modifier
         .fillMaxWidth()
-        .height(70.dp)
+        .height(FloatingBottomDockHeight)
         .shadow(
             elevation = 12.dp,
             shape = RoundedCornerShape(36.dp),

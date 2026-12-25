@@ -32,7 +32,6 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,7 +47,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -81,10 +79,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cristiano.flashlang.data.model.UserPrompt
+import com.cristiano.flashlang.ui.components.LocalOnyxSnackbarHostState
+import com.cristiano.flashlang.ui.components.OnyxConfirmDialog
 import com.cristiano.flashlang.ui.components.OnyxHairlineCard
 import com.cristiano.flashlang.ui.components.OnyxHorizontalDivider
 import com.cristiano.flashlang.ui.components.OnyxMicroTag
 import com.cristiano.flashlang.ui.components.OnyxSectionEyebrow
+import com.cristiano.flashlang.ui.components.OnyxSnackbarHost
 import com.cristiano.flashlang.ui.theme.ArchivoFontFamily
 import com.cristiano.flashlang.ui.theme.onyxColors
 import com.cristiano.flashlang.data.prompts.FORMAT_BLOCK
@@ -351,24 +352,16 @@ fun PromptsScreen(
     promptIdToDelete?.let { promptId ->
         val prompt = userPrompts.firstOrNull { it.id == promptId }
         if (prompt != null) {
-            AlertDialog(
-                onDismissRequest = { promptIdToDelete = null },
-                shape = RoundedCornerShape(20.dp),
-                title = { Text("Excluir prompt?") },
-                text = { Text("O prompt \"${prompt.title}\" será excluído definitivamente.") },
-                confirmButton = {
-                    TextButton(onClick = {
-                        viewModel.delete(prompt.id)
-                        promptIdToDelete = null
-                    }) {
-                        Text("Excluir", color = MaterialTheme.colorScheme.error)
-                    }
+            OnyxConfirmDialog(
+                title = "Excluir prompt?",
+                message = "O prompt \"${prompt.title}\" será excluído definitivamente.",
+                confirmText = "Excluir prompt",
+                isDestructive = true,
+                onConfirm = {
+                    viewModel.delete(prompt.id)
+                    promptIdToDelete = null
                 },
-                dismissButton = {
-                    TextButton(onClick = { promptIdToDelete = null }) {
-                        Text("Cancelar")
-                    }
-                },
+                onDismiss = { promptIdToDelete = null },
             )
         }
     }
@@ -573,14 +566,15 @@ fun PromptDetailScreen(
     var focus by rememberSaveable(template.id) { mutableStateOf("") }
     var previewExpanded by rememberSaveable(template.id) { mutableStateOf(false) }
     val clipboard = LocalClipboard.current
-    val snackbarHostState = remember { SnackbarHostState() }
+    val providedSnackbar = LocalOnyxSnackbarHostState.current
+    val snackbarHostState = providedSnackbar ?: remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val values = PromptInputValues(text = text, list = list, focus = focus)
     val prompt = buildPrompt(template, language, values)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { if (providedSnackbar == null) OnyxSnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {

@@ -2,9 +2,7 @@ package com.cristiano.flashlang.ui.home
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,25 +49,16 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Upload
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -97,13 +86,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cristiano.flashlang.data.model.DeckListItem
+import com.cristiano.flashlang.ui.components.OnyxBottomSheet
+import com.cristiano.flashlang.ui.components.OnyxConfirmDialog
+import com.cristiano.flashlang.ui.components.OnyxDialog
+import com.cristiano.flashlang.ui.components.OnyxDialogActionRow
+import com.cristiano.flashlang.ui.components.OnyxDialogDivider
 import com.cristiano.flashlang.ui.components.OnyxFilterChip
+import com.cristiano.flashlang.ui.components.OnyxFormDialogFooter
 import com.cristiano.flashlang.ui.components.OnyxHairlineCard
+import com.cristiano.flashlang.ui.components.OnyxHairlinePillButton
 import com.cristiano.flashlang.ui.components.OnyxMicroTag
+import com.cristiano.flashlang.ui.components.OnyxPrimaryPillButton
+import com.cristiano.flashlang.ui.components.OnyxRadioIndicator
+import com.cristiano.flashlang.ui.components.OnyxTextField
 import com.cristiano.flashlang.ui.settings.SettingsDialog
 import com.cristiano.flashlang.ui.theme.ArchivoFontFamily
 import com.cristiano.flashlang.ui.theme.onyxColors
@@ -477,9 +474,12 @@ fun HomeScreen(
     deckIdToDelete?.let { deckId ->
         val item = decks.firstOrNull { it.deck.id == deckId }
         if (item != null) {
-            DeleteDeckConfirmationDialog(
-                deckName = item.deck.name,
-                cardCount = item.cardCount,
+            val cardsLabel = if (item.cardCount == 1) "1 card será removido" else "${item.cardCount} cards serão removidos"
+            OnyxConfirmDialog(
+                title = "Excluir baralho?",
+                message = "\"${item.deck.name}\" e seus $cardsLabel. Essa ação não pode ser desfeita.",
+                confirmText = "Excluir baralho",
+                isDestructive = true,
                 onConfirm = {
                     viewModel.deleteDeck(deckId)
                     deckIdToDelete = null
@@ -530,17 +530,16 @@ fun HomeScreen(
     }
 
     categoryToDelete?.let { categoryName ->
-        AlertDialog(
-            onDismissRequest = { categoryToDelete = null },
-            title = { Text("Excluir categoria?") },
-            text = { Text("Os baralhos da categoria \"$categoryName\" ficarão sem categoria.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.removeCategory(categoryName)
-                    categoryToDelete = null
-                }) { Text("Excluir", color = MaterialTheme.colorScheme.error) }
+        OnyxConfirmDialog(
+            title = "Excluir categoria?",
+            message = "Os baralhos da categoria \"$categoryName\" ficarão sem categoria.",
+            confirmText = "Excluir categoria",
+            isDestructive = true,
+            onConfirm = {
+                viewModel.removeCategory(categoryName)
+                categoryToDelete = null
             },
-            dismissButton = { TextButton(onClick = { categoryToDelete = null }) { Text("Cancelar") } },
+            onDismiss = { categoryToDelete = null },
         )
     }
 
@@ -958,137 +957,90 @@ private fun DeckCategoryBottomSheet(
     var selectedCategory by rememberSaveable(deckId) { mutableStateOf(currentCategory) }
     var isAddingNewCategory by rememberSaveable(deckId) { mutableStateOf(false) }
     var newCategoryText by rememberSaveable(deckId) { mutableStateOf("") }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    OnyxBottomSheet(
+        title = "Categoria do baralho",
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 14.dp)
-                    .size(width = 36.dp, height = 4.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(9.dp),
-                    )
-            )
-        },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
         ) {
-            Text(
-                text = "Categoria do baralho",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                categories.forEach { category ->
-                    val isSelected = !isAddingNewCategory && selectedCategory.equals(category, ignoreCase = true)
-                    CategorySheetItem(
-                        label = category,
-                        selected = isSelected,
-                        onClick = {
-                            isAddingNewCategory = false
-                            selectedCategory = category
-                        },
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                        thickness = 1.dp,
-                    )
-                }
-
-                val isUncategorizedSelected = !isAddingNewCategory && selectedCategory.isNullOrBlank()
-                CategorySheetItem(
-                    label = "Sem categoria",
-                    selected = isUncategorizedSelected,
+            categories.forEach { category ->
+                val isSelected = !isAddingNewCategory && selectedCategory.equals(category, ignoreCase = true)
+                OnyxDialogActionRow(
+                    title = category,
+                    titleFontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    trailing = { OnyxRadioIndicator(selected = isSelected) },
                     onClick = {
                         isAddingNewCategory = false
-                        selectedCategory = null
+                        selectedCategory = category
                     },
                 )
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    thickness = 1.dp,
-                )
-
-                if (!isAddingNewCategory) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                isAddingNewCategory = true
-                            }
-                            .padding(vertical = 14.dp, horizontal = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Add,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = "Nova categoria",
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedTextField(
-                            value = newCategoryText,
-                            onValueChange = { newCategoryText = it },
-                            placeholder = { Text("Nome da nova categoria", fontSize = 14.sp) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                            trailingIcon = {
-                                IconButton(onClick = {
-                                    isAddingNewCategory = false
-                                    newCategoryText = ""
-                                }) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = "Cancelar nova categoria",
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            },
-                        )
-                    }
-                }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            val isUncategorizedSelected = !isAddingNewCategory && selectedCategory.isNullOrBlank()
+            OnyxDialogActionRow(
+                title = "Sem categoria",
+                titleColor = if (isUncategorizedSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                titleFontWeight = if (isUncategorizedSelected) FontWeight.SemiBold else FontWeight.Medium,
+                trailing = { OnyxRadioIndicator(selected = isUncategorizedSelected) },
+                onClick = {
+                    isAddingNewCategory = false
+                    selectedCategory = null
+                },
+            )
 
-            Button(
+            if (!isAddingNewCategory) {
+                OnyxDialogActionRow(
+                    title = "+ Nova categoria",
+                    titleColor = MaterialTheme.colorScheme.primary,
+                    titleFontWeight = FontWeight.Medium,
+                    onClick = { isAddingNewCategory = true },
+                )
+            } else {
+                OnyxDialogDivider()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                ) {
+                    OnyxTextField(
+                        value = newCategoryText,
+                        onValueChange = { newCategoryText = it },
+                        label = "+ Nova categoria",
+                        placeholder = "Nome da nova categoria",
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        trailingIcon = {
+                            IconButton(
+                                onClick = {
+                                    isAddingNewCategory = false
+                                    newCategoryText = ""
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Cancelar nova categoria",
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        OnyxDialogDivider()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            OnyxPrimaryPillButton(
+                text = "Salvar",
                 onClick = {
                     val finalCategory = if (isAddingNewCategory) {
                         newCategoryText.trim().takeIf(String::isNotEmpty)
@@ -1098,169 +1050,8 @@ private fun DeckCategoryBottomSheet(
                     onSave(finalCategory)
                 },
                 enabled = !isAddingNewCategory || newCategoryText.isNotBlank(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            ) {
-                Text(
-                    text = "Salvar",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CategorySheetItem(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 14.dp, horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        CustomSheetRadioButton(selected = selected)
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-@Composable
-private fun CustomSheetRadioButton(selected: Boolean) {
-    Box(
-        modifier = Modifier
-            .size(20.dp)
-            .border(
-                width = 2.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                shape = CircleShape,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = CircleShape,
-                    )
+                modifier = Modifier.fillMaxWidth(),
             )
-        }
-    }
-}
-
-@Composable
-private fun DeleteDeckConfirmationDialog(
-    deckName: String,
-    cardCount: Int,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0x9E05060C))
-                .clickable(onClick = onDismiss),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .clickable(enabled = false) {},
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = 16.dp,
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                ) {
-                    Text(
-                        text = "Excluir baralho?",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    val cardsLabel = if (cardCount == 1) "1 card será removido" else "$cardCount cards serão removidos"
-                    Text(
-                        text = "\"$deckName\" e seus $cardsLabel. Essa ação não pode ser desfeita.",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 14.sp,
-                            lineHeight = 21.sp,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TextButton(
-                            onClick = onDismiss,
-                            shape = RoundedCornerShape(10.dp),
-                        ) {
-                            Text(
-                                text = "Cancelar",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-
-                        val dangerRed = Color(0xFFFF5467)
-                        val dangerRedBg = Color(0x26FF5467)
-                        Button(
-                            onClick = onConfirm,
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = dangerRedBg,
-                                contentColor = dangerRed,
-                            ),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                        ) {
-                            Text(
-                                text = "Excluir",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -1272,174 +1063,154 @@ private fun CategoryManagerDialog(
     onRename: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
-    val isDark = isSystemInDarkTheme()
-    val containerColor = if (isDark) Color(0xFF201F22) else Color.White
-    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.55f)
     val validCategories = remember(categories) {
         categories.filter { !it.category.isNullOrBlank() }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = containerColor,
-            border = BorderStroke(1.dp, borderColor),
-            modifier = Modifier.fillMaxWidth(),
-            shadowElevation = 16.dp,
-        ) {
+    OnyxDialog(
+        title = "Gerenciar categorias",
+        onDismissRequest = onDismiss,
+        scrollable = false,
+    ) {
+        if (validCategories.isEmpty()) {
+            OnyxDialogDivider()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 22.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "Nenhuma categoria criada ainda.",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
             ) {
-                Text(
-                    text = "Gerenciar categorias",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = ArchivoFontFamily,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-
-                if (validCategories.isEmpty()) {
-                    Box(
+                validCategories.forEach { categoryCount ->
+                    val category = categoryCount.category.orEmpty()
+                    val countText = "${categoryCount.deckCount} ${if (categoryCount.deckCount == 1) "baralho" else "baralhos"}"
+                    OnyxDialogDivider()
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 20.dp),
-                        contentAlignment = Alignment.Center,
+                            .heightIn(min = 56.dp)
+                            .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "Nenhuma categoria criada ainda.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Icon(
+                            imageVector = Icons.Outlined.Folder,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
                         )
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 380.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        validCategories.forEach { categoryCount ->
-                            val category = categoryCount.category.orEmpty()
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                                    modifier = Modifier.size(36.dp),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Folder,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                }
 
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(horizontal = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = category,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    val countText = "${categoryCount.deckCount} ${if (categoryCount.deckCount == 1) "baralho" else "baralhos"}"
-                                    Text(
-                                        text = countText,
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Normal,
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = category,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = countText,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 13.sp,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
 
-                                IconButton(
-                                    onClick = { onRename(category) },
-                                    modifier = Modifier.size(36.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Edit,
-                                        contentDescription = "Renomear $category",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { onDelete(category) },
-                                    modifier = Modifier.size(36.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Delete,
-                                        contentDescription = "Excluir $category",
-                                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
+                        IconButton(
+                            onClick = { onRename(category) },
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = "Renomear $category",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        IconButton(
+                            onClick = { onDelete(category) },
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Delete,
+                                contentDescription = "Excluir $category",
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                     }
                 }
-
-                Button(
-                    onClick = onDismiss,
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp),
-                ) {
-                    Text(
-                        text = "Concluído",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp,
-                        ),
-                    )
-                }
             }
+        }
+
+        OnyxDialogDivider()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            OnyxHairlinePillButton(
+                text = "Concluído",
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
 
 @Composable
-private fun RenameCategoryDialog(currentName: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+private fun RenameCategoryDialog(
+    currentName: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
     var newName by rememberSaveable(currentName) { mutableStateOf(currentName) }
-    AlertDialog(
+    OnyxDialog(
+        title = "Renomear categoria",
         onDismissRequest = onDismiss,
-        title = { Text("Renomear categoria") },
-        text = {
-            OutlinedTextField(
+    ) {
+        OnyxDialogDivider()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            OnyxTextField(
                 value = newName,
                 onValueChange = { newName = it },
-                label = { Text("Nome") },
+                label = "Nome",
                 singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
             )
-        },
-        confirmButton = { TextButton(onClick = { if (newName.isNotBlank()) onSave(newName) }, enabled = newName.isNotBlank()) { Text("Salvar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
+        }
+        OnyxFormDialogFooter(
+            confirmText = "Salvar",
+            confirmEnabled = newName.isNotBlank(),
+            onConfirm = { if (newName.isNotBlank()) onSave(newName) },
+            onCancel = onDismiss,
+        )
+    }
 }
 
 private fun languageName(language: String): String = when (language) {

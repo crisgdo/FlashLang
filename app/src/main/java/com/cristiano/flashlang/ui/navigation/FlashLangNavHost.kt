@@ -9,9 +9,12 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -53,6 +57,11 @@ import com.cristiano.flashlang.data.stats.StudyStatsTracker
 import com.cristiano.flashlang.ui.backup.BackupScreen
 import com.cristiano.flashlang.ui.backup.BackupViewModel
 import com.cristiano.flashlang.ui.components.FloatingBottomDock
+import com.cristiano.flashlang.ui.components.FloatingBottomDockHorizontalMargin
+import com.cristiano.flashlang.ui.components.FloatingBottomDockSnackbarBottomPadding
+import com.cristiano.flashlang.ui.components.FloatingBottomDockVerticalMargin
+import com.cristiano.flashlang.ui.components.LocalOnyxSnackbarHostState
+import com.cristiano.flashlang.ui.components.OnyxSnackbarHost
 import com.cristiano.flashlang.ui.home.HomeScreen
 import com.cristiano.flashlang.ui.home.HomeViewModel
 import com.cristiano.flashlang.ui.importdeck.ImportScreen
@@ -108,8 +117,10 @@ fun FlashLangNavHost(
     }
     val isGlassmorphismEnabled by settingsPrefs.isGlassmorphismEnabled.collectAsStateWithLifecycle()
     val hazeState = remember { HazeState() }
+    val appSnackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
+    CompositionLocalProvider(LocalOnyxSnackbarHostState provides appSnackbarHostState) {
     Box(modifier = Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
@@ -338,7 +349,7 @@ fun FlashLangNavHost(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = FloatingBottomDockHorizontalMargin, vertical = FloatingBottomDockVerticalMargin),
         ) {
             FloatingBottomDock(
                 currentRoute = currentRoute ?: Routes.HOME,
@@ -357,5 +368,23 @@ fun FlashLangNavHost(
                 glassmorphismEnabled = isGlassmorphismEnabled,
             )
         }
+
+        OnyxSnackbarHost(
+            hostState = appSnackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .zIndex(10f)
+                .navigationBarsPadding()
+                .then(
+                    if (isDockVisible) {
+                        Modifier.padding(bottom = FloatingBottomDockSnackbarBottomPadding)
+                    } else {
+                        Modifier
+                            .imePadding()
+                            .padding(bottom = 8.dp)
+                    },
+                ),
+        )
+    }
     }
 }

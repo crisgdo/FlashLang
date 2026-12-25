@@ -34,10 +34,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -49,18 +47,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -112,11 +105,10 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.SlowMotionVideo
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -126,7 +118,18 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import com.cristiano.flashlang.data.model.Card as FlashCard
 import com.cristiano.flashlang.data.importer.ClozeText
 import com.cristiano.flashlang.data.scheduler.ReviewRating
+import com.cristiano.flashlang.ui.components.LocalOnyxSnackbarHostState
+import com.cristiano.flashlang.ui.components.OnyxBottomSheet
+import com.cristiano.flashlang.ui.components.OnyxDialogActionRow
+import com.cristiano.flashlang.ui.components.OnyxDialogDivider
+import com.cristiano.flashlang.ui.components.OnyxHairlineCard
+import com.cristiano.flashlang.ui.components.OnyxHairlinePillButton
+import com.cristiano.flashlang.ui.components.OnyxHorizontalDivider
+import com.cristiano.flashlang.ui.components.OnyxRadioIndicator
+import com.cristiano.flashlang.ui.components.OnyxSectionEyebrow
+import com.cristiano.flashlang.ui.components.OnyxSnackbarHost
 import com.cristiano.flashlang.ui.theme.extendedColors
+import com.cristiano.flashlang.ui.theme.onyxColors
 import com.cristiano.flashlang.ui.theme.spacing
 import com.cristiano.flashlang.BuildConfig
 import java.util.Locale
@@ -159,7 +162,8 @@ fun StudyScreen(
     val isInvertedMode = studyMode == StudyMode.INVERTED
     var autoplayEnabled by remember(state.deckId) { mutableStateOf(deckPreferences.isAutoplayEnabled(state.deckId)) }
     var wordRevealed by rememberSaveable(state.deckId, currentCard?.id) { mutableStateOf(false) }
-    val snackbarHostState = remember { SnackbarHostState() }
+    val providedSnackbar = LocalOnyxSnackbarHostState.current
+    val snackbarHostState = providedSnackbar ?: remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var speechEngineState by remember { mutableStateOf(SpeechEngineState()) }
     val speechController = remember(context) {
@@ -227,7 +231,7 @@ fun StudyScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { if (providedSnackbar == null) OnyxSnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -442,17 +446,17 @@ fun StudyScreen(
     }
 
     if (showCardMenu) {
-        val voiceLabel = formatSelectedVoiceLabel(
+        val voiceSummary = formatVoiceOptionSummary(
             voices = speechEngineState.voices,
             selectedVoiceName = speechEngineState.selectedVoiceName,
             nameSelector = { it.name },
-            isOnlineSelector = { it.isNetworkConnectionRequired },
+            localeTagSelector = { it.locale.toLanguageTag() },
         )
         StudyOptionsBottomSheet(
             currentCard = currentCard,
             studyMode = studyMode,
-            autoplayEnabled = autoplayEnabled,
-            selectedVoiceLabel = voiceLabel,
+            isShuffleEnabled = state.isShuffleEnabled,
+            selectedVoiceLabel = voiceSummary,
             onEditCard = { cardId ->
                 showCardMenu = false
                 onEditCard(cardId)
@@ -465,10 +469,7 @@ fun StudyScreen(
                 showCardMenu = false
                 showStudyModeDialog = true
             },
-            onAutoplayChange = { enabled ->
-                autoplayEnabled = enabled
-                deckPreferences.setAutoplayEnabled(state.deckId, enabled)
-            },
+            onShuffleChange = viewModel::setShuffleEnabled,
             onDismiss = { showCardMenu = false },
         )
     }
@@ -479,202 +480,169 @@ fun StudyScreen(
 private fun StudyOptionsBottomSheet(
     currentCard: FlashCard?,
     studyMode: StudyMode,
-    autoplayEnabled: Boolean,
+    isShuffleEnabled: Boolean,
     selectedVoiceLabel: String,
     onEditCard: (Long) -> Unit,
     onVoiceClick: () -> Unit,
     onStudyModeClick: () -> Unit,
-    onAutoplayChange: (Boolean) -> Unit,
+    onShuffleChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val effectiveMode = if (isStudyModeAvailable(studyMode, currentCard?.format)) {
+        studyMode
+    } else {
+        StudyMode.STANDARD
+    }
+    val modeSummary = when (effectiveMode) {
+        StudyMode.STANDARD -> "Frente → Verso"
+        StudyMode.INVERTED -> "Verso → Frente"
+        StudyMode.PRONUNCIATION -> "Pronúncia"
+    }
 
-    ModalBottomSheet(
+    OnyxBottomSheet(
+        title = "Opções de estudo",
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 14.dp)
-                    .size(width = 36.dp, height = 4.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(9.dp),
-                    )
-            )
-        },
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 32.dp),
-        ) {
-            Text(
-                text = "Opções de estudo",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-            )
-
-            // Item 1: Editar card (se houver card ativo)
-            if (currentCard != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onEditCard(currentCard.id) }
-                        .padding(vertical = 14.dp, horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
+        if (currentCard != null) {
+            OnyxDialogActionRow(
+                title = "Editar card",
+                leading = {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
                     )
+                },
+                trailing = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                onClick = { onEditCard(currentCard.id) },
+            )
+        }
+
+        OnyxDialogActionRow(
+            title = "Modo de estudo",
+            leading = {
+                Icon(
+                    imageVector = Icons.Outlined.SwapHoriz,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            },
+            trailing = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Text(
-                        text = "Editar card",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        text = modeSummary,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Normal,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    thickness = 1.dp,
-                )
+            },
+            onClick = onStudyModeClick,
+        )
 
-                // Item 2: Voz
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onVoiceClick)
-                        .padding(vertical = 14.dp, horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
+        if (currentCard != null) {
+            OnyxDialogActionRow(
+                title = "Voz e pronúncia",
+                leading = {
                     Icon(
                         imageVector = Icons.Outlined.RecordVoiceOver,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
                     )
-                    Text(
-                        text = "Voz",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    Text(
-                        text = selectedVoiceLabel,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    thickness = 1.dp,
-                )
-            }
-
-            // Item 3: Modo de estudo
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onStudyModeClick)
-                    .padding(vertical = 14.dp, horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.School,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Modo de estudo",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    val isSavedModeAvailable = isStudyModeAvailable(studyMode, currentCard?.format)
-                    Text(
-                        text = when (studyMode) {
-                            StudyMode.STANDARD -> "Padrão"
-                            StudyMode.INVERTED -> if (isSavedModeAvailable) {
-                                "Invertido"
-                            } else {
-                                "Invertido (indisponível para lacuna)"
-                            }
-                            StudyMode.PRONUNCIATION -> if (isSavedModeAvailable) {
-                                "Pronúncia (ouvir primeiro)"
-                            } else {
-                                "Pronúncia (indisponível para lacuna)"
-                            }
-                        },
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                thickness = 1.dp,
-            )
-
-            // Item 4: Reproduzir automaticamente
-            val isPronunciation = studyMode == StudyMode.PRONUNCIATION &&
-                isStudyModeAvailable(StudyMode.PRONUNCIATION, currentCard?.format)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .alpha(if (isPronunciation) 1f else 0.55f)
-                    .clickable(enabled = isPronunciation) {
-                        onAutoplayChange(!autoplayEnabled)
+                },
+                trailing = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = selectedVoiceLabel,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Normal,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
-                    .padding(vertical = 14.dp, horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.PlayCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Reproduzir automaticamente",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "Disponível no modo Pronúncia",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = autoplayEnabled,
-                    enabled = isPronunciation,
-                    onCheckedChange = if (isPronunciation) onAutoplayChange else null,
-                )
-            }
+                },
+                onClick = onVoiceClick,
+            )
+        }
+
+        OnyxDialogDivider()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onShuffleChange(!isShuffleEnabled) }
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Shuffle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = "Embaralhar cards",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Switch(
+                checked = isShuffleEnabled,
+                onCheckedChange = onShuffleChange,
+            )
+        }
+
+        OnyxDialogDivider()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            OnyxHairlinePillButton(
+                text = "Fechar",
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -688,18 +656,18 @@ private data class StudyModeOption(
 private val studyModeOptions = listOf(
     StudyModeOption(
         mode = StudyMode.STANDARD,
-        title = "Padrão",
-        description = "Termo na frente, tradução e exemplo no verso",
+        title = "Frente → Verso (Padrão)",
+        description = "Pergunta na frente, resposta no verso",
     ),
     StudyModeOption(
         mode = StudyMode.INVERTED,
-        title = "Invertido",
-        description = "Tradução na frente, termo no verso",
+        title = "Verso → Frente (Invertido)",
+        description = "Resposta na frente para tradução reversa",
     ),
     StudyModeOption(
         mode = StudyMode.PRONUNCIATION,
         title = "Pronúncia",
-        description = "Ouça, repita em voz alta e confira",
+        description = "Ouça o áudio e pratique a pronúncia",
     ),
 )
 
@@ -711,106 +679,39 @@ private fun StudyModeBottomSheet(
     onSelectMode: (StudyMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(
+    OnyxBottomSheet(
+        title = "Modo de estudo",
+        subtitle = "Escolha como os cards serão exibidos nesta sessão.",
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 14.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(9.dp),
-                    )
-            )
-        },
     ) {
-        Column(
+        studyModeOptions.forEach { option ->
+            val isOptionEnabled = isStudyModeAvailable(option.mode, currentCardFormat)
+            val isSelected = isStudyModeOptionSelected(currentMode, option.mode, currentCardFormat)
+            val description = if (!isOptionEnabled) {
+                "Indisponível para cartões de lacuna"
+            } else {
+                option.description
+            }
+            OnyxDialogActionRow(
+                title = option.title,
+                subtitle = description,
+                enabled = isOptionEnabled,
+                titleFontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                trailing = { OnyxRadioIndicator(selected = isSelected) },
+                onClick = { onSelectMode(option.mode) },
+            )
+        }
+
+        OnyxDialogDivider()
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            Text(
-                text = "Modo de estudo",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 10.dp),
-            )
-
-            studyModeOptions.forEachIndexed { index, option ->
-                val isOptionEnabled = isStudyModeAvailable(option.mode, currentCardFormat)
-                val isSelected = isStudyModeOptionSelected(currentMode, option.mode, currentCardFormat)
-                val description = if (!isOptionEnabled) {
-                    "Indisponível para cartões de lacuna"
-                } else {
-                    option.description
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .alpha(if (isOptionEnabled) 1f else 0.38f)
-                        .clickable(enabled = isOptionEnabled) { onSelectMode(option.mode) }
-                        .padding(vertical = 14.dp, horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    CustomStudyRadioButton(selected = isSelected)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = option.title,
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontSize = 15.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = description,
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                }
-                if (index < studyModeOptions.size - 1) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                        thickness = 1.dp,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CustomStudyRadioButton(selected: Boolean) {
-    Box(
-        modifier = Modifier
-            .size(20.dp)
-            .border(
-                width = 2.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                shape = CircleShape,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = CircleShape,
-                    )
+            OnyxHairlinePillButton(
+                text = "Fechar",
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
@@ -825,60 +726,47 @@ private fun VoiceBottomSheet(
     onOpenAndroidSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val onyx = MaterialTheme.onyxColors
     val selectedVoiceIndex = speechState.voices.indexOfFirst { it.name == speechState.selectedVoiceName }
     var showAllVoices by rememberSaveable { mutableStateOf(selectedVoiceIndex >= 8) }
 
-    ModalBottomSheet(
+    OnyxBottomSheet(
+        title = "Voz e pronúncia",
+        subtitle = "Selecione a voz de leitura.",
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 14.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(9.dp),
-                    )
-            )
-        },
     ) {
+        OnyxDialogDivider()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Text(
-                text = "Voz",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 10.dp),
-            )
-
             if (speechState.voices.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 24.dp, horizontal = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                OnyxHairlineCard(
+                    shape = RoundedCornerShape(14.dp),
+                    containerColor = onyx.canvas,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = "Nenhuma voz disponível para este idioma.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                    TextButton(onClick = onOpenAndroidSettings) {
-                        Text("Configurações de voz do Android")
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = "Nenhuma voz disponível para este idioma.",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        OnyxHairlinePillButton(
+                            text = "Configurações de voz do Android",
+                            onClick = onOpenAndroidSettings,
+                        )
                     }
                 }
             } else {
@@ -893,115 +781,108 @@ private fun VoiceBottomSheet(
                 val offlineVoices = indexedDisplayedVoices.filter { (_, voice) -> !voice.isNetworkConnectionRequired }
                 val onlineVoices = indexedDisplayedVoices.filter { (_, voice) -> voice.isNetworkConnectionRequired }
                 val voiceSections = buildList {
-                    if (offlineVoices.isNotEmpty()) add("Vozes offline" to offlineVoices)
-                    if (onlineVoices.isNotEmpty()) add("Vozes online" to onlineVoices)
+                    if (offlineVoices.isNotEmpty()) add("VOZES OFFLINE" to offlineVoices)
+                    if (onlineVoices.isNotEmpty()) add("VOZES ONLINE" to onlineVoices)
                 }
 
-                voiceSections.forEachIndexed { sectionIndex, (sectionTitle, sectionVoices) ->
-                    Text(
-                        text = sectionTitle,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(
-                            start = 6.dp,
-                            end = 6.dp,
-                            top = if (sectionIndex == 0) 4.dp else 18.dp,
-                            bottom = 4.dp,
-                        ),
-                    )
-
-                    sectionVoices.forEachIndexed { positionInSection, (globalIndex, voice) ->
-                        val isSelected = voice.name == speechState.selectedVoiceName
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onSelectVoice(voice) }
-                                .padding(vertical = 12.dp, horizontal = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                voiceSections.forEach { (sectionTitle, sectionVoices) ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OnyxSectionEyebrow(
+                            title = sectionTitle,
+                            trailingText = sectionVoices.size.toString(),
+                        )
+                        OnyxHairlineCard(
+                            shape = RoundedCornerShape(14.dp),
+                            containerColor = onyx.canvas,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            CustomStudyRadioButton(selected = isSelected)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = formatVoiceOptionTitle(globalIndex),
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontSize = 15.sp,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = voice.name,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 2.dp),
-                                )
+                            sectionVoices.forEachIndexed { positionInSection, (globalIndex, voice) ->
+                                val isSelected = voice.name == speechState.selectedVoiceName
+                                val voiceTitle = formatVoiceDisplayTitle(voice.locale.toLanguageTag(), globalIndex)
+                                val voiceSubtitle = formatVoiceTechnicalSubtitle(voice.name, voice.quality)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onSelectVoice(voice) }
+                                        .heightIn(min = 58.dp)
+                                        .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    OnyxRadioIndicator(selected = isSelected)
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = voiceTitle,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontSize = 14.sp,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = voiceSubtitle,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontSize = 12.sp,
+                                                fontFeatureSettings = "tnum",
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onTestVoice(voice) },
+                                        modifier = Modifier.size(48.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
+                                            contentDescription = "Testar voz",
+                                            tint = if (isSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+                                if (positionInSection < sectionVoices.lastIndex) {
+                                    OnyxHorizontalDivider(color = onyx.subtleRule)
+                                }
                             }
-                            Text(
-                                text = "Testar",
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { onTestVoice(voice) }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                            )
-                        }
-                        if (positionInSection < sectionVoices.lastIndex) {
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                thickness = 1.dp,
-                            )
                         }
                     }
                 }
 
                 if (remainingCount > 0) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showAllVoices = true }
-                            .padding(vertical = 14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "+ $remainingCount vozes",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            ),
-                        )
-                    }
+                    OnyxHairlinePillButton(
+                        text = "+ $remainingCount vozes",
+                        onClick = { showAllVoices = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
+        }
 
-            Spacer(Modifier.height(12.dp))
-
-            FilledTonalButton(
+        OnyxDialogDivider()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            OnyxHairlinePillButton(
+                text = "Fechar",
                 onClick = onDismiss,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-            ) {
-                Text(
-                    text = "Fechar",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                )
-            }
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -2071,6 +1952,55 @@ internal fun sortTtsVoices(voices: Collection<Voice>): List<Voice> =
     }
 
 internal fun formatVoiceOptionTitle(index: Int): String = "Voz ${index + 1}"
+
+internal fun formatVoiceRegionName(localeTag: String): String {
+    val normalized = localeTag.replace('_', '-').lowercase(Locale.ROOT)
+    return when (normalized) {
+        "en-us" -> "Inglês (EUA)"
+        "en-gb" -> "Inglês (Reino Unido)"
+        "en-au" -> "Inglês (Austrália)"
+        "es-es" -> "Espanhol (Espanha)"
+        "es-mx" -> "Espanhol (México)"
+        "es-us" -> "Espanhol (EUA)"
+        else -> {
+            val ptBr = Locale.forLanguageTag("pt-BR")
+            val locale = Locale.forLanguageTag(localeTag.replace('_', '-'))
+            val languageName = locale.getDisplayLanguage(ptBr)
+                .replaceFirstChar { if (it.isLowerCase()) it.titlecase(ptBr) else it.toString() }
+                .ifBlank { localeTag }
+            val countryName = locale.getDisplayCountry(ptBr)
+            if (countryName.isNotBlank()) "$languageName ($countryName)" else languageName
+        }
+    }
+}
+
+internal fun formatVoiceQualityLabel(quality: Int): String? = when {
+    quality >= Voice.QUALITY_VERY_HIGH -> "Qualidade muito alta"
+    quality >= Voice.QUALITY_HIGH -> "Qualidade alta"
+    quality >= Voice.QUALITY_NORMAL -> "Qualidade padrão"
+    quality > 0 -> "Qualidade básica"
+    else -> null
+}
+
+internal fun formatVoiceDisplayTitle(localeTag: String, index: Int): String =
+    "${formatVoiceRegionName(localeTag)} · ${formatVoiceOptionTitle(index)}"
+
+internal fun formatVoiceTechnicalSubtitle(voiceName: String, quality: Int): String {
+    val qualityLabel = formatVoiceQualityLabel(quality)
+    return if (qualityLabel != null) "$voiceName · $qualityLabel" else voiceName
+}
+
+internal fun <T> formatVoiceOptionSummary(
+    voices: List<T>,
+    selectedVoiceName: String?,
+    nameSelector: (T) -> String,
+    localeTagSelector: (T) -> String,
+): String {
+    val voiceIndex = voices.indexOfFirst { nameSelector(it) == selectedVoiceName }
+    if (voiceIndex < 0) return "Padrão"
+    val localeTag = localeTagSelector(voices[voiceIndex]).replace('_', '-')
+    return "$localeTag · ${formatVoiceOptionTitle(voiceIndex)}"
+}
 
 internal fun <T> formatSelectedVoiceLabel(
     voices: List<T>,

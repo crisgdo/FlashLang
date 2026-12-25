@@ -14,6 +14,34 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.random.Random
+
+internal fun reorderRemainingCards(
+    cards: List<Card>,
+    currentIndex: Int,
+    canonicalOrderIds: List<Long>,
+    shuffle: Boolean,
+    random: Random = Random.Default,
+): List<Card> {
+    if (cards.size <= 1) return cards
+    val safeIndex = currentIndex.coerceIn(0, cards.lastIndex)
+    val prefix = cards.take(safeIndex + 1)
+    val remaining = cards.drop(safeIndex + 1)
+    if (remaining.size <= 1) return cards
+
+    val reorderedRemaining = if (shuffle) {
+        val candidate = remaining.shuffled(random)
+        if (candidate.map { it.id } == remaining.map { it.id }) {
+            remaining.drop(1) + remaining.first()
+        } else {
+            candidate
+        }
+    } else {
+        val rankById = canonicalOrderIds.withIndex().associate { (index, id) -> id to index }
+        remaining.sortedBy { card -> rankById[card.id] ?: Int.MAX_VALUE }
+    }
+    return prefix + reorderedRemaining
+}
 
 data class StudyUiState(
     val deckId: Long = 0,
@@ -24,6 +52,7 @@ data class StudyUiState(
     val isFlipped: Boolean = false,
     val language: String = "en",
     val isAllCardsMode: Boolean = false,
+    val isShuffleEnabled: Boolean = false,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val sessionTotal: Int = 0,
@@ -38,10 +67,15 @@ class StudyViewModel(
     private val _state = MutableStateFlow(StudyUiState(deckId = deckId))
     val state: StateFlow<StudyUiState> = _state.asStateFlow()
 
+    private var canonicalPendingOrderIds: List<Long> = emptyList()
+    private var canonicalAllOrderIds: List<Long> = emptyList()
+
     init {
         viewModelScope.launch {
-            val allCards = repository.getCards(deckId).shuffled()
-            val pendingCards = repository.getDueCards(deckId).shuffled()
+            val allCards = repository.getCards(deckId)
+            val pendingCards = repository.getDueCards(deckId)
+            canonicalAllOrderIds = allCards.map { it.id }
+            canonicalPendingOrderIds = pendingCards.map { it.id }
             val deck = repository.getDecks().firstOrNull { it.id == deckId }
             val deckName = deck?.name.orEmpty()
             val language = deck?.language ?: "en"
@@ -97,11 +131,29 @@ class StudyViewModel(
     }
 
     fun studyAllCards() {
-        val cards = _state.value.allCards
+        val current = _state.value
+        val cards = if (current.isShuffleEnabled) current.allCards.shuffled() else current.allCards
         if (cards.isNotEmpty()) {
             _state.update {
                 it.copy(cards = cards, currentIndex = 0, isFlipped = false, isAllCardsMode = true, errorMessage = null)
             }
+        }
+    }
+
+    fun setShuffleEnabled(enabled: Boolean) {
+        _state.update { current ->
+            if (current.isShuffleEnabled == enabled) return@update current
+            val canonicalIds = if (current.isAllCardsMode) canonicalAllOrderIds else canonicalPendingOrderIds
+            val reordered = reorderRemainingCards(
+                cards = current.cards,
+                currentIndex = current.currentIndex,
+                canonicalOrderIds = canonicalIds,
+                shuffle = enabled,
+            )
+            current.copy(
+                cards = reordered,
+                isShuffleEnabled = enabled,
+            )
         }
     }
 

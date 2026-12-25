@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,10 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -45,15 +42,11 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.HistoryEdu
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Style
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -85,8 +78,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cristiano.flashlang.data.backup.BackupCounts
 import com.cristiano.flashlang.data.backup.BackupExport
@@ -95,11 +86,19 @@ import com.cristiano.flashlang.data.backup.BackupScope
 import com.cristiano.flashlang.data.backup.RestoreConflictChoice
 import com.cristiano.flashlang.data.exporter.createJsonShareChooser
 import com.cristiano.flashlang.data.exporter.writeShareableExport
+import com.cristiano.flashlang.ui.components.LocalOnyxSnackbarHostState
+import com.cristiano.flashlang.ui.components.OnyxConfirmDialog
+import com.cristiano.flashlang.ui.components.OnyxDialog
+import com.cristiano.flashlang.ui.components.OnyxDialogActionRow
+import com.cristiano.flashlang.ui.components.OnyxDialogBodySection
+import com.cristiano.flashlang.ui.components.OnyxDialogCancelFooterRow
+import com.cristiano.flashlang.ui.components.OnyxDialogDivider
 import com.cristiano.flashlang.ui.components.OnyxHairlineCard
 import com.cristiano.flashlang.ui.components.OnyxHairlinePillButton
 import com.cristiano.flashlang.ui.components.OnyxHorizontalDivider
 import com.cristiano.flashlang.ui.components.OnyxPrimaryPillButton
 import com.cristiano.flashlang.ui.components.OnyxSectionEyebrow
+import com.cristiano.flashlang.ui.components.OnyxSnackbarHost
 import com.cristiano.flashlang.ui.components.OnyxVerticalDivider
 import com.cristiano.flashlang.ui.theme.ArchivoFontFamily
 import com.cristiano.flashlang.ui.theme.onyxColors
@@ -119,7 +118,8 @@ fun BackupScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val providedSnackbar = LocalOnyxSnackbarHostState.current
+    val snackbarHostState = providedSnackbar ?: remember { SnackbarHostState() }
     var includeProgress by rememberSaveable { mutableStateOf(true) }
     var showExportActions by rememberSaveable { mutableStateOf(false) }
     var confirmReplace by rememberSaveable { mutableStateOf(false) }
@@ -189,7 +189,7 @@ fun BackupScreen(
 
     Scaffold(
         containerColor = onyx.canvas,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { if (providedSnackbar == null) OnyxSnackbarHost(snackbarHostState) },
         topBar = {
             Row(
                 modifier = Modifier
@@ -382,7 +382,11 @@ fun BackupScreen(
 
     // Diálogo de Confirmação de Substituição
     if (confirmReplace) {
-        ConfirmReplaceDialog(
+        OnyxConfirmDialog(
+            title = "Confirmar substituição",
+            message = "Os baralhos e prompts existentes com o mesmo nome serão apagados e substituídos. Os cards dos baralhos substituídos também serão apagados.",
+            confirmText = "Substituir existentes",
+            isDestructive = true,
             onConfirm = {
                 confirmReplace = false
                 viewModel.restore(RestoreConflictChoice.REPLACE)
@@ -811,179 +815,129 @@ private fun RestoreBackupDialog(
     onRestoreNoConflicts: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val onyx = MaterialTheme.onyxColors
-    val scrimInteraction = remember { MutableInteractionSource() }
-    val cardInteraction = remember { MutableInteractionSource() }
     val deckLabel = if (preview.decks.size == 1) "baralho" else "baralhos"
     val cardLabel = if (preview.cardCount == 1) "card" else "cards"
     val promptLabel = if (preview.prompts.size == 1) "prompt" else "prompts"
 
-    Dialog(
+    OnyxDialog(
+        title = "Restaurar backup?",
+        subtitle = sourceLabel,
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Box(
+        // Faixa tabular edge-to-edge sem caixas internas (D2)
+        OnyxDialogDivider()
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xB3000000))
-                .clickable(
-                    interactionSource = scrimInteraction,
-                    indication = null,
-                    onClick = onDismiss,
-                ),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Surface(
+            RestoreSummaryMetricCell(
+                value = preview.decks.size,
+                label = deckLabel,
+                modifier = Modifier.weight(1f),
+            )
+            RestoreSummaryMetricCell(
+                value = preview.cardCount,
+                label = cardLabel,
+                modifier = Modifier.weight(1f),
+            )
+            RestoreSummaryMetricCell(
+                value = preview.prompts.size,
+                label = promptLabel,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        if (preview.conflictCount > 0) {
+            val conflictText = if (preview.conflictCount == 1) {
+                "1 conflito com item existente"
+            } else {
+                "${preview.conflictCount} conflitos com itens existentes"
+            }
+            OnyxDialogDivider()
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .clickable(
-                        interactionSource = cardInteraction,
-                        indication = null,
-                    ) {},
-                shape = RoundedCornerShape(20.dp),
-                color = onyx.overlay,
-                border = BorderStroke(1.dp, onyx.hairlineBorder),
-                tonalElevation = 0.dp,
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Column(
+                Box(
                     modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    // Cabeçalho alinhado à esquerda
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "Restaurar backup?",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = ArchivoFontFamily,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        if (!sourceLabel.isNullOrBlank()) {
-                            Text(
-                                text = sourceLabel,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 12.5.sp,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                )
+                Text(
+                    text = conflictText,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
 
-                    // Resumo tabular e aviso de conflitos
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OnyxHairlineCard(
-                            shape = RoundedCornerShape(12.dp),
-                            containerColor = onyx.canvas,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RestoreSummaryMetricCell(
-                                    value = preview.decks.size,
-                                    label = deckLabel,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                OnyxVerticalDivider(color = onyx.hairlineBorder)
-                                RestoreSummaryMetricCell(
-                                    value = preview.cardCount,
-                                    label = cardLabel,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                OnyxVerticalDivider(color = onyx.hairlineBorder)
-                                RestoreSummaryMetricCell(
-                                    value = preview.prompts.size,
-                                    label = promptLabel,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-
-                        if (preview.conflictCount > 0) {
-                            val conflictText = if (preview.conflictCount == 1) {
-                                "1 conflito com item existente"
-                            } else {
-                                "${preview.conflictCount} conflitos com itens existentes"
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary),
-                                )
-                                Text(
-                                    text = conflictText,
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-
-                    // Ações de resolução ou restauração direta
-                    if (preview.conflictCount > 0) {
-                        OnyxHairlineCard(
-                            shape = RoundedCornerShape(14.dp),
-                            containerColor = onyx.canvas,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            RestoreConflictOptionRow(
-                                title = "Manter os dois",
-                                subtitle = "Renomeia os itens do backup com sufixo",
-                                titleColor = MaterialTheme.colorScheme.primary,
-                                chevronColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                                onClick = onKeepBoth,
-                            )
-                            OnyxHorizontalDivider(color = onyx.subtleRule)
-                            RestoreConflictOptionRow(
-                                title = "Pular conflitos",
-                                subtitle = "Mantém seus itens atuais e importa só os novos",
-                                titleColor = MaterialTheme.colorScheme.onSurface,
-                                chevronColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                onClick = onSkip,
-                            )
-                            OnyxHorizontalDivider(color = onyx.subtleRule)
-                            RestoreConflictOptionRow(
-                                title = "Substituir existentes",
-                                subtitle = "Sobrescreve os itens atuais pelos do backup",
-                                titleColor = MaterialTheme.colorScheme.error,
-                                chevronColor = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
-                                onClick = onRequestReplace,
-                            )
-                        }
-                    } else {
-                        OnyxPrimaryPillButton(
-                            text = "Restaurar agora",
-                            onClick = onRestoreNoConflicts,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
-                    // Botão Cancelar neutro
-                    NeutralCancelPillButton(onClick = onDismiss)
-                }
+            OnyxDialogActionRow(
+                title = "Manter os dois",
+                subtitle = "Renomeia os itens do backup com sufixo",
+                titleColor = MaterialTheme.colorScheme.primary,
+                onClick = onKeepBoth,
+                trailing = {
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+            )
+            OnyxDialogActionRow(
+                title = "Pular conflitos",
+                subtitle = "Mantém seus itens atuais e importa só os novos",
+                titleColor = MaterialTheme.colorScheme.onSurface,
+                onClick = onSkip,
+                trailing = {
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+            )
+            OnyxDialogActionRow(
+                title = "Substituir existentes",
+                subtitle = "Sobrescreve os itens atuais pelos do backup",
+                titleColor = MaterialTheme.colorScheme.error,
+                onClick = onRequestReplace,
+                trailing = {
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+            )
+        } else {
+            OnyxDialogDivider()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+            ) {
+                OnyxPrimaryPillButton(
+                    text = "Restaurar agora",
+                    onClick = onRestoreNoConflicts,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
+
+        OnyxDialogCancelFooterRow(onClick = onDismiss)
     }
 }
 
@@ -994,16 +948,17 @@ private fun RestoreSummaryMetricCell(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.padding(horizontal = 6.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier,
+        horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
             text = value.toString(),
-            style = MaterialTheme.typography.titleMedium.copy(
+            style = MaterialTheme.typography.titleLarge.copy(
                 fontFamily = ArchivoFontFamily,
-                fontSize = 16.sp,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
+                lineHeight = 23.sp,
                 fontFeatureSettings = "tnum",
             ),
             color = MaterialTheme.colorScheme.onSurface,
@@ -1011,193 +966,11 @@ private fun RestoreSummaryMetricCell(
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-@Composable
-private fun RestoreConflictOptionRow(
-    title: String,
-    subtitle: String,
-    titleColor: Color,
-    chevronColor: Color,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = titleColor,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Icon(
-            imageVector = Icons.Outlined.ChevronRight,
-            contentDescription = null,
-            tint = chevronColor,
-            modifier = Modifier.size(18.dp),
-        )
-    }
-}
-
-@Composable
-private fun NeutralCancelPillButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val onyx = MaterialTheme.onyxColors
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(999.dp),
-        color = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        border = BorderStroke(1.dp, onyx.hairlineBorder),
-        tonalElevation = 0.dp,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp),
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Text(
-                text = "Cancelar",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ConfirmReplaceDialog(
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val onyx = MaterialTheme.onyxColors
-    val scrimInteraction = remember { MutableInteractionSource() }
-    val cardInteraction = remember { MutableInteractionSource() }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xB3000000))
-                .clickable(
-                    interactionSource = scrimInteraction,
-                    indication = null,
-                    onClick = onDismiss,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .clickable(
-                        interactionSource = cardInteraction,
-                        indication = null,
-                    ) {},
-                shape = RoundedCornerShape(20.dp),
-                color = onyx.overlay,
-                border = BorderStroke(1.dp, onyx.hairlineBorder),
-                tonalElevation = 0.dp,
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Confirmar substituição",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = ArchivoFontFamily,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "Os baralhos e prompts existentes com o mesmo nome serão apagados e substituídos. Os cards dos baralhos substituídos também serão apagados.",
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 13.5.sp,
-                                lineHeight = 20.sp,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Surface(
-                            onClick = onConfirm,
-                            shape = RoundedCornerShape(999.dp),
-                            color = onyx.canvas,
-                            contentColor = MaterialTheme.colorScheme.error,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                            tonalElevation = 0.dp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp),
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            ) {
-                                Text(
-                                    text = "Substituir existentes",
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = MaterialTheme.colorScheme.error,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-
-                        NeutralCancelPillButton(onClick = onDismiss)
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -1208,77 +981,24 @@ private fun DriveRestoreConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0x9E05060C))
-                .clickable(onClick = onDismiss),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .clickable(enabled = false) {},
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(1.dp, MaterialTheme.onyxColors.hairlineBorder),
-                shadowElevation = 16.dp,
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Restaurar do Google Drive?",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = buildAnnotatedString {
-                                append("Será baixado o arquivo ")
-                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                                    append("flashlang-backup.json")
-                                }
-                                append(" da pasta $folderPath.\n")
-                                append("Última modificação: $modifiedTimeLabel.")
-                            },
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 14.sp,
-                                lineHeight = 21.sp,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OnyxPrimaryPillButton(
-                            text = "Baixar e visualizar",
-                            onClick = onConfirm,
-                            icon = Icons.Outlined.CloudDownload,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        OnyxHairlinePillButton(
-                            text = "Cancelar",
-                            onClick = onDismiss,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val message = buildAnnotatedString {
+        append("Será baixado o arquivo ")
+        withStyle(SpanStyle(color = primaryColor)) {
+            append("flashlang-backup.json")
         }
+        append(" da pasta $folderPath. Última modificação: $modifiedTimeLabel.")
     }
+    OnyxConfirmDialog(
+        title = "Restaurar do Google Drive?",
+        subtitle = "$folderPath · $modifiedTimeLabel",
+        message = message,
+        confirmText = "Baixar e visualizar",
+        confirmIcon = Icons.Outlined.CloudDownload,
+        isDestructive = false,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable
@@ -1288,117 +1008,40 @@ private fun ExportReadyDialog(
     onShare: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(
+    val primaryColor = MaterialTheme.colorScheme.primary
+    OnyxDialog(
+        title = "Exportação pronta",
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0x9E05060C))
-                .clickable(onClick = onDismiss),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .clickable(enabled = false) {},
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = 16.dp,
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Exportação pronta",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = buildAnnotatedString {
-                                append("Escolha como salvar o arquivo ")
-                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                                    append(export.suggestedFileName)
-                                }
-                                append(".")
-                            },
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 14.sp,
-                                lineHeight = 21.sp,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(
-                            onClick = onSave,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                        ) {
-                            Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Salvar em arquivo",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            )
-                        }
-
-                        FilledTonalButton(
-                            onClick = onShare,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                            ),
-                        ) {
-                            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Compartilhar",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            )
-                        }
-
-                        TextButton(
-                            onClick = onDismiss,
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(44.dp),
-                        ) {
-                            Text(
-                                text = "Cancelar",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                            )
-                        }
-                    }
+        OnyxDialogBodySection(
+            text = buildAnnotatedString {
+                append("Escolha como salvar o arquivo ")
+                withStyle(SpanStyle(color = primaryColor)) {
+                    append(export.suggestedFileName)
                 }
-            }
+                append(".")
+            },
+        )
+        OnyxDialogDivider()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OnyxPrimaryPillButton(
+                text = "Salvar em arquivo",
+                onClick = onSave,
+                icon = Icons.Outlined.FileDownload,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OnyxHairlinePillButton(
+                text = "Compartilhar",
+                onClick = onShare,
+                icon = Icons.Outlined.Share,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
+        OnyxDialogCancelFooterRow(onClick = onDismiss)
     }
 }

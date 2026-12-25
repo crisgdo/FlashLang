@@ -81,6 +81,21 @@ Strictly contained palette: **black, white, calibrated neutral grays, and Onyx O
 
 ---
 
+## 5b. Dialogs & Overlays
+
+All 17 modals and bottom sheets share the reusable primitives in `ui/components/OnyxOverlays.kt`, maintaining full Light Mode compatibility via `MaterialTheme.onyxColors`.
+
+- **Modal Pattern — D2 Precision Architectural (`OnyxDialog`, 13 screens):** Deep Obsidian overlay surface (`#0A0A0C` dark / `#FFFFFF` light), `1.dp` hairline border (`#222226` dark / `#E4E2DF` light), `20.dp` rounded corners, `0.dp` tonal elevation, `72%` black scrim (`0xB8000000`, ripple-free), `Archivo` ExtraBold (`24.sp`) title with optional discreet `tnum` subtitle (`13.sp`), `imePadding()`, and **zero "box inside box" nesting** — every section sits directly on `#0A0A0C` separated by full-bleed `1.dp` `#1D1D21` horizontal rules (`OnyxDialogDivider`), with `.clip(RoundedCornerShape(20.dp))` clipping all row ripples cleanly.
+- **Confirmation Hierarchy (`OnyxConfirmDialog`):** Body copy in `#A1A1AA` (`14.sp` / `21.sp` line height), separated from actions by a full-bleed `#1D1D21` rule:
+  - **Primary action (non-destructive):** `OnyxPrimaryPillButton` — solid Onyx Orange (`#FF7A00`) with `#000000` ink (`48.dp`, `999.dp` radius).
+  - **Destructive action (`isDestructive = true`):** `OnyxDestructivePillButton` — soft alert tint (`#F87171 @ 10%`), `1.dp` border (`#F87171 @ 40%`), and `#F87171` Bold ink (`48.dp`, `999.dp` radius). Never `#FF5467`.
+  - **Cancel action:** `OnyxNeutralTextPillButton` (borderless neutral pill in `#A1A1AA`, `48.dp`) in confirmation dialogs, `OnyxDialogCancelFooterRow` (full-bleed bottom row after `#1D1D21` divider) in choice/list dialogs, or left column of `OnyxFormDialogFooter` in form dialogs. **Never** Onyx Orange (`#FF7A00`).
+- **Bottom Sheet Pattern — Hybrid D1+D2 (`OnyxBottomSheet`, 4 screens):** Wraps `ModalBottomSheet` (`skipPartiallyExpanded = true`, transparent host container) around a floating `#0A0A0C` `Surface` with `24.dp` corners on all sides, continuous `1.dp` `#222226` hairline border, subtle outer margins (`12.dp` horizontal / `8.dp` vertical above `navigationBarsPadding()` + `imePadding()`), centered drag handle (`36.dp × 4.dp`, `#2E2E33`), and D2 interior with full-bleed `1.dp` `#1D1D21` dividers, clean `OnyxRadioIndicator` (`20.dp`), and zero nested bordered boxes.
+- **Form Input (`OnyxTextField`):** Label rendered above the field (`12.sp` SemiBold `#A1A1AA`), `#000000` fill, `12.dp` radius, `#222226` unfocused border, `#FF7A00` focused border and cursor, `#FAF7F6` text.
+- **Onyx Snackbar (`OnyxSnackbarHost` + `LocalOnyxSnackbarHostState`):** Rendered at the root of `FlashLangNavHost` above `FloatingBottomDock` (`zIndex(10f)` and `98.dp` + `navigationBarsPadding()` clearance on dock screens; `8.dp` + `imePadding()` otherwise). Styled with `#111114` surface, `1.dp` `#222226` border, `14.dp` radius, `#FAF7F6` message, and `#FF7A00` action label.
+
+---
+
 ## 6. Layout Principles
 
 - **Target Frame:** Android mobile portrait `412x915`.

@@ -26,11 +26,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,7 +41,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,6 +65,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cristiano.flashlang.data.importer.DeckImportResult
 import com.cristiano.flashlang.data.importer.DeckImporter
+import com.cristiano.flashlang.ui.components.LocalOnyxSnackbarHostState
+import com.cristiano.flashlang.ui.components.OnyxDialog
+import com.cristiano.flashlang.ui.components.OnyxDialogActionRow
+import com.cristiano.flashlang.ui.components.OnyxDialogBodySection
+import com.cristiano.flashlang.ui.components.OnyxDialogCancelFooterRow
+import com.cristiano.flashlang.ui.components.OnyxSnackbarHost
 import com.cristiano.flashlang.ui.theme.ArchivoFontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -82,7 +87,8 @@ fun ImportScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
-    val snackbarHostState = remember { SnackbarHostState() }
+    val providedSnackbar = LocalOnyxSnackbarHostState.current
+    val snackbarHostState = providedSnackbar ?: remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val isDark = isSystemInDarkTheme()
 
@@ -111,7 +117,7 @@ fun ImportScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { if (providedSnackbar == null) OnyxSnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -415,83 +421,46 @@ fun ImportScreen(
         }
     }
 
-    // Diálogo de Baralho Duplicado no padrão Onyx
+    // Diálogo de Baralho Duplicado no padrão D2 Precision Architectural
     state.duplicateDeckName?.let { name ->
-        AlertDialog(
+        OnyxDialog(
+            title = "Baralho já existe",
             onDismissRequest = { viewModel.resolveDuplicate(DuplicateAction.CANCEL) },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = if (isDark) Color(0xFF201F22) else MaterialTheme.colorScheme.surface,
-            title = {
-                Text(
-                    text = "Baralho já existe",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            },
-            text = {
-                Text(
-                    text = "Já existe um baralho chamado \"$name\". O que deseja fazer?",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { viewModel.resolveDuplicate(DuplicateAction.REPLACE) },
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                ) {
-                    Text("Substituir", fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Surface(
-                        onClick = { viewModel.resolveDuplicate(DuplicateAction.KEEP_BOTH) },
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.65f else 0.75f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.50f)),
-                        modifier = Modifier.height(40.dp),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        ) {
-                            Text(
-                                text = "Manter os dois",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                    }
-
-                    TextButton(
-                        onClick = { viewModel.resolveDuplicate(DuplicateAction.CANCEL) },
-                        shape = RoundedCornerShape(999.dp),
-                    ) {
-                        Text(
-                            text = "Cancelar",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
-            },
-        )
+        ) {
+            OnyxDialogBodySection(
+                text = "Já existe um baralho chamado \"$name\". Escolha como continuar:",
+            )
+            OnyxDialogActionRow(
+                title = "Manter os dois",
+                subtitle = "Importa como novo baralho com sufixo",
+                titleColor = MaterialTheme.colorScheme.primary,
+                onClick = { viewModel.resolveDuplicate(DuplicateAction.KEEP_BOTH) },
+                trailing = {
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+            )
+            OnyxDialogActionRow(
+                title = "Substituir existente",
+                subtitle = "Sobrescreve o baralho atual pelos novos cards",
+                titleColor = MaterialTheme.colorScheme.error,
+                onClick = { viewModel.resolveDuplicate(DuplicateAction.REPLACE) },
+                trailing = {
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+            )
+            OnyxDialogCancelFooterRow(
+                onClick = { viewModel.resolveDuplicate(DuplicateAction.CANCEL) },
+            )
+        }
     }
 }

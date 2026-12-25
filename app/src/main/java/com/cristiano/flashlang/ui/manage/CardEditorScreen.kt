@@ -20,7 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cristiano.flashlang.ui.components.OnyxConfirmDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -275,23 +275,16 @@ fun CardEditorScreen(
     }
 
     if (showDeleteConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirmation = false },
-            title = { Text("Excluir card?") },
-            text = { Text("Esta ação não pode ser desfeita.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteConfirmation = false
-                    viewModel.delete()
-                }) {
-                    Text("Excluir", color = MaterialTheme.colorScheme.error)
-                }
+        OnyxConfirmDialog(
+            title = "Excluir card?",
+            message = "Esta ação não pode ser desfeita.",
+            confirmText = "Excluir card",
+            isDestructive = true,
+            onConfirm = {
+                showDeleteConfirmation = false
+                viewModel.delete()
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirmation = false }) {
-                    Text("Cancelar")
-                }
-            },
+            onDismiss = { showDeleteConfirmation = false },
         )
     }
 }

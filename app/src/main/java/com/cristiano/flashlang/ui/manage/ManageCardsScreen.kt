@@ -26,7 +26,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,11 +35,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -58,6 +55,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cristiano.flashlang.ui.components.OnyxDialog
+import com.cristiano.flashlang.ui.components.OnyxDialogDivider
+import com.cristiano.flashlang.ui.components.OnyxFormDialogFooter
+import com.cristiano.flashlang.ui.components.OnyxTextField
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -368,31 +369,35 @@ fun ManageCardsScreen(
     }
 
     if (showRenameDialog) {
-        AlertDialog(
+        val cardCountSubtitle = "${cards.size} ${if (cards.size == 1) "card" else "cards"}"
+        OnyxDialog(
+            title = "Renomear baralho",
+            subtitle = cardCountSubtitle,
             onDismissRequest = { showRenameDialog = false },
-            title = { Text("Renomear baralho") },
-            text = {
-                OutlinedTextField(
+        ) {
+            OnyxDialogDivider()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+            ) {
+                OnyxTextField(
                     value = newName,
                     onValueChange = { newName = it },
-                    label = { Text("Nome") },
+                    label = "Nome do baralho",
                     singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = {
+            }
+            OnyxFormDialogFooter(
+                confirmText = "Salvar",
+                confirmEnabled = newName.isNotBlank(),
+                onConfirm = {
                     viewModel.renameDeck(newName)
                     showRenameDialog = false
-                }) {
-                    Text("Salvar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) {
-                    Text("Cancelar")
-                }
-            },
-        )
+                },
+                onCancel = { showRenameDialog = false },
+            )
+        }
     }
 }
