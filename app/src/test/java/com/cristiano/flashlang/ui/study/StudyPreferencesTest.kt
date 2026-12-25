@@ -120,6 +120,29 @@ class StudyPreferencesTest {
         )
     }
 
+    @Test
+    fun clozeCardDisablesInvertedOptionWithoutResettingPersistedPreference() {
+        assertTrue(isInvertedModeAvailable("basic"))
+        assertTrue(isInvertedModeAvailable(null))
+        assertFalse(isInvertedModeAvailable("cloze"))
+
+        val store = FakeStudyPreferenceStore()
+        val prefs = DeckStudyPreferences(store)
+        prefs.setMode(77, StudyMode.INVERTED)
+
+        // While viewing a cloze card, the option appears unchecked/disabled and does not invert rendering
+        assertFalse(isInvertedOptionChecked(prefs.isInvertedMode(77), "cloze"))
+        assertFalse(shouldRenderInvertedCard(prefs.isInvertedMode(77), "cloze"))
+
+        // Persisted preference remains untouched
+        assertTrue(prefs.isInvertedMode(77))
+        assertEquals(StudyMode.INVERTED, DeckStudyPreferences(store).getMode(77))
+
+        // Returning to a basic card restores the inverted mode automatically
+        assertTrue(isInvertedOptionChecked(prefs.isInvertedMode(77), "basic"))
+        assertTrue(shouldRenderInvertedCard(prefs.isInvertedMode(77), "basic"))
+    }
+
     private class FakeStudyPreferenceStore : StudyPreferenceStore {
         private val values = mutableMapOf<String, String>()
         override fun getString(key: String): String? = values[key]

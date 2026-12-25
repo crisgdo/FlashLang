@@ -157,6 +157,7 @@ fun StudyScreen(
     }
     var studyMode by remember(state.deckId) { mutableStateOf(deckPreferences.getMode(state.deckId)) }
     val isInvertedMode = studyMode == StudyMode.INVERTED
+    val isInvertedModeAvailable = isInvertedModeAvailable(currentCard?.format)
     var autoplayEnabled by remember(state.deckId) { mutableStateOf(deckPreferences.isAutoplayEnabled(state.deckId)) }
     var wordRevealed by rememberSaveable(state.deckId, currentCard?.id) { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -413,7 +414,9 @@ fun StudyScreen(
     if (showStudyModeDialog) {
         StudyModeBottomSheet(
             currentMode = studyMode,
+            isInvertedModeAvailable = isInvertedModeAvailable,
             onSelectMode = { mode ->
+                if (mode == StudyMode.INVERTED && !isInvertedModeAvailable) return@StudyModeBottomSheet
                 if (mode != studyMode) {
                     speechController.stop()
                     wordRevealed = false
@@ -448,6 +451,7 @@ fun StudyScreen(
         StudyOptionsBottomSheet(
             currentCard = currentCard,
             studyMode = studyMode,
+            isInvertedModeAvailable = isInvertedModeAvailable,
             autoplayEnabled = autoplayEnabled,
             selectedVoiceLabel = voiceLabel,
             onEditCard = { cardId ->
@@ -476,6 +480,7 @@ fun StudyScreen(
 private fun StudyOptionsBottomSheet(
     currentCard: FlashCard?,
     studyMode: StudyMode,
+    isInvertedModeAvailable: Boolean,
     autoplayEnabled: Boolean,
     selectedVoiceLabel: String,
     onEditCard: (Long) -> Unit,
@@ -606,7 +611,11 @@ private fun StudyOptionsBottomSheet(
                     Text(
                         text = when (studyMode) {
                             StudyMode.STANDARD -> "Padrão"
-                            StudyMode.INVERTED -> "Invertido"
+                            StudyMode.INVERTED -> if (isInvertedModeAvailable) {
+                                "Invertido"
+                            } else {
+                                "Invertido (indisponível para lacuna)"
+                            }
                             StudyMode.PRONUNCIATION -> "Pronúncia (ouvir primeiro)"
                         },
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
@@ -694,6 +703,7 @@ private val studyModeOptions = listOf(
 @Composable
 private fun StudyModeBottomSheet(
     currentMode: StudyMode,
+    isInvertedModeAvailable: Boolean,
     onSelectMode: (StudyMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -732,11 +742,25 @@ private fun StudyModeBottomSheet(
             )
 
             studyModeOptions.forEachIndexed { index, option ->
-                val isSelected = currentMode == option.mode
+                val isOptionEnabled = option.mode != StudyMode.INVERTED || isInvertedModeAvailable
+                val isSelected = if (option.mode == StudyMode.INVERTED) {
+                    isInvertedOptionChecked(
+                        isInvertedMode = currentMode == StudyMode.INVERTED,
+                        cardFormat = if (isInvertedModeAvailable) "basic" else "cloze",
+                    )
+                } else {
+                    currentMode == option.mode
+                }
+                val description = if (option.mode == StudyMode.INVERTED && !isInvertedModeAvailable) {
+                    "Indisponível para cartões de lacuna"
+                } else {
+                    option.description
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onSelectMode(option.mode) }
+                        .alpha(if (isOptionEnabled) 1f else 0.38f)
+                        .clickable(enabled = isOptionEnabled) { onSelectMode(option.mode) }
                         .padding(vertical = 14.dp, horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -752,7 +776,7 @@ private fun StudyModeBottomSheet(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = option.description,
+                            text = description,
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 2.dp),

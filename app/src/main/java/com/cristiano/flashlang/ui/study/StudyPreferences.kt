@@ -41,6 +41,11 @@ fun pronunciationSlowRate(selectedRate: Float): Float = selectedRate * 0.6f
 fun shouldRenderInvertedCard(isInvertedMode: Boolean, cardFormat: String): Boolean =
     isInvertedMode && cardFormat != "cloze"
 
+fun isInvertedModeAvailable(cardFormat: String?): Boolean = cardFormat != "cloze"
+
+fun isInvertedOptionChecked(isInvertedMode: Boolean, cardFormat: String?): Boolean =
+    isInvertedMode && isInvertedModeAvailable(cardFormat)
+
 fun shouldAutoplayOnFront(
     studyMode: StudyMode,
     autoplayEnabled: Boolean,
