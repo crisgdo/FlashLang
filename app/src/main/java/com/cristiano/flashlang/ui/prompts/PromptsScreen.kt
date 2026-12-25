@@ -1,5 +1,6 @@
 package com.cristiano.flashlang.ui.prompts
 
+import android.content.ClipData
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -64,8 +65,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -496,7 +497,7 @@ fun PromptDetailScreen(
     var list by rememberSaveable(template.id) { mutableStateOf("") }
     var focus by rememberSaveable(template.id) { mutableStateOf("") }
     var previewExpanded by rememberSaveable(template.id) { mutableStateOf(false) }
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val values = PromptInputValues(text = text, list = list, focus = focus)
@@ -687,8 +688,10 @@ fun PromptDetailScreen(
             // Botão Copiar Prompt (.btn-primary)
             Button(
                 onClick = {
-                    clipboardManager.setText(AnnotatedString(prompt))
-                    coroutineScope.launch { snackbarHostState.showSnackbar("Prompt copiado!") }
+                    coroutineScope.launch {
+                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("prompt", prompt)))
+                        snackbarHostState.showSnackbar("Prompt copiado!")
+                    }
                 },
                 enabled = canGeneratePrompt(template, values),
                 modifier = Modifier

@@ -56,7 +56,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -81,7 +81,7 @@ fun ImportScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val isDark = isSystemInDarkTheme()
@@ -211,14 +211,17 @@ fun ImportScreen(
             ) {
                 Surface(
                     onClick = {
-                        val clipboardText = clipboardManager.getText()?.text.orEmpty()
-                        if (clipboardText.isNotBlank()) {
-                            viewModel.onJsonChanged(clipboardText)
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar("JSON colado da área de transferência.")
+                        coroutineScope.launch {
+                            val clipData = clipboard.getClipEntry()?.clipData
+                            val clipboardText = if (clipData != null && clipData.itemCount > 0) {
+                                clipData.getItemAt(0)?.text?.toString().orEmpty()
+                            } else {
+                                ""
                             }
-                        } else {
-                            coroutineScope.launch {
+                            if (clipboardText.isNotBlank()) {
+                                viewModel.onJsonChanged(clipboardText)
+                                snackbarHostState.showSnackbar("JSON colado da área de transferência.")
+                            } else {
                                 snackbarHostState.showSnackbar("Área de transferência vazia.")
                             }
                         }

@@ -48,7 +48,7 @@ import dev.chrisbanes.haze.HazeDefaults
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeChild
+import dev.chrisbanes.haze.hazeEffect
 
 sealed class DockTab(
     val route: String,
@@ -116,7 +116,7 @@ fun FloatingBottomDock(
         .clip(RoundedCornerShape(36.dp))
 
     val dockModifier = if (glassmorphismEnabled && hazeState != null) {
-        baseModifier.hazeChild(
+        baseModifier.hazeEffect(
             state = hazeState,
             style = HazeDefaults.style(
                 backgroundColor = if (isDark) Color(0xD908080A) else Color(0xB3FFFFFF),

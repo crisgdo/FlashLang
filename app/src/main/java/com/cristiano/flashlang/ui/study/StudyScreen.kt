@@ -1928,7 +1928,7 @@ private data class SpeechEngineState(
 )
 
 private fun studyLocale(language: String): Locale = when (language) {
-    "es" -> Locale("es", "ES")
+    "es" -> Locale.forLanguageTag("es-ES")
     else -> Locale.US
 }
 
