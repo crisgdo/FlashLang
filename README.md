@@ -302,4 +302,4 @@ O projeto é desenvolvido de forma incremental seguindo as diretrizes em [`AGENT
 
 ## Licença
 
-Projeto pessoal de estudo sem arquivo de licença definido até o momento. Defina uma licença (por exemplo, MIT) antes de autorizar redistribuição ou reuso do código por terceiros.
+Distribuído sob a licença **MIT**. Consulte o arquivo [LICENSE](LICENSE) para mais detalhes.
