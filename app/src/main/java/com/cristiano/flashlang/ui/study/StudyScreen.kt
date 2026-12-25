@@ -431,8 +431,12 @@ fun StudyScreen(
     }
 
     if (showCardMenu) {
-        val voiceIndex = speechEngineState.voices.indexOfFirst { it.name == speechEngineState.selectedVoiceName }
-        val voiceLabel = if (voiceIndex >= 0) "Voz ${voiceIndex + 1}" else "Padrão"
+        val voiceLabel = formatSelectedVoiceLabel(
+            voices = speechEngineState.voices,
+            selectedVoiceName = speechEngineState.selectedVoiceName,
+            nameSelector = { it.name },
+            isOnlineSelector = { it.isNetworkConnectionRequired },
+        )
         StudyOptionsBottomSheet(
             currentCard = currentCard,
             studyMode = studyMode,
@@ -792,7 +796,8 @@ private fun VoiceBottomSheet(
     onOpenAndroidSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var showAllVoices by rememberSaveable { mutableStateOf(false) }
+    val selectedVoiceIndex = speechState.voices.indexOfFirst { it.name == speechState.selectedVoiceName }
+    var showAllVoices by rememberSaveable { mutableStateOf(selectedVoiceIndex >= 8) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -855,50 +860,76 @@ private fun VoiceBottomSheet(
                 }
                 val remainingCount = speechState.voices.size - displayedVoices.size
 
-                displayedVoices.forEachIndexed { index, voice ->
-                    val isSelected = voice.name == speechState.selectedVoiceName
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelectVoice(voice) }
-                            .padding(vertical = 12.dp, horizontal = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        CustomStudyRadioButton(selected = isSelected)
-                        Column(modifier = Modifier.weight(1f)) {
+                val indexedDisplayedVoices = displayedVoices.mapIndexed { index, voice -> index to voice }
+                val offlineVoices = indexedDisplayedVoices.filter { (_, voice) -> !voice.isNetworkConnectionRequired }
+                val onlineVoices = indexedDisplayedVoices.filter { (_, voice) -> voice.isNetworkConnectionRequired }
+                val voiceSections = buildList {
+                    if (offlineVoices.isNotEmpty()) add("Vozes offline" to offlineVoices)
+                    if (onlineVoices.isNotEmpty()) add("Vozes online" to onlineVoices)
+                }
+
+                voiceSections.forEachIndexed { sectionIndex, (sectionTitle, sectionVoices) ->
+                    Text(
+                        text = sectionTitle,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                            start = 6.dp,
+                            end = 6.dp,
+                            top = if (sectionIndex == 0) 4.dp else 18.dp,
+                            bottom = 4.dp,
+                        ),
+                    )
+
+                    sectionVoices.forEachIndexed { positionInSection, (globalIndex, voice) ->
+                        val isSelected = voice.name == speechState.selectedVoiceName
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onSelectVoice(voice) }
+                                .padding(vertical = 12.dp, horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            CustomStudyRadioButton(selected = isSelected)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = formatVoiceOptionTitle(globalIndex),
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontSize = 15.sp,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = voice.name,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
                             Text(
-                                text = "Voz ${index + 1}${if (voice.isNetworkConnectionRequired) " (online)" else ""}",
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontSize = 15.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                text = "Testar",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
                                 ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = voice.name,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 2.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onTestVoice(voice) }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
                             )
                         }
-                        Text(
-                            text = "Testar",
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .clickable { onTestVoice(voice) }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                        )
-                    }
-                    if (index < displayedVoices.size - 1 || remainingCount > 0) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                            thickness = 1.dp,
-                        )
+                        if (positionInSection < sectionVoices.lastIndex) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                thickness = 1.dp,
+                            )
+                        }
                     }
                 }
 
@@ -1932,6 +1963,48 @@ private fun studyLocale(language: String): Locale = when (language) {
     else -> Locale.US
 }
 
+internal data class VoiceSortKey(
+    val name: String,
+    val localeTag: String,
+    val isNetworkConnectionRequired: Boolean,
+    val quality: Int,
+)
+
+internal fun <T> sortVoicesDeterministically(
+    voices: Collection<T>,
+    keySelector: (T) -> VoiceSortKey,
+): List<T> = voices.sortedWith(
+    compareBy<T> { keySelector(it).isNetworkConnectionRequired }
+        .thenByDescending { keySelector(it).quality }
+        .thenBy { keySelector(it).localeTag.lowercase(Locale.ROOT) }
+        .thenBy { keySelector(it).name.lowercase(Locale.ROOT) }
+        .thenBy { keySelector(it).name },
+)
+
+internal fun sortTtsVoices(voices: Collection<Voice>): List<Voice> =
+    sortVoicesDeterministically(voices) { voice ->
+        VoiceSortKey(
+            name = voice.name,
+            localeTag = voice.locale.toLanguageTag(),
+            isNetworkConnectionRequired = voice.isNetworkConnectionRequired,
+            quality = voice.quality,
+        )
+    }
+
+internal fun formatVoiceOptionTitle(index: Int): String = "Voz ${index + 1}"
+
+internal fun <T> formatSelectedVoiceLabel(
+    voices: List<T>,
+    selectedVoiceName: String?,
+    nameSelector: (T) -> String,
+    isOnlineSelector: (T) -> Boolean,
+): String {
+    val voiceIndex = voices.indexOfFirst { nameSelector(it) == selectedVoiceName }
+    if (voiceIndex < 0) return "Padrão"
+    val isOnline = isOnlineSelector(voices[voiceIndex])
+    return "Voz ${voiceIndex + 1}${if (isOnline) " (online)" else ""}"
+}
+
 private class SpeechEngineController(
     private val context: Context,
     private val onStateChanged: (SpeechEngineState) -> Unit,
@@ -2006,15 +2079,13 @@ private class SpeechEngineController(
             } else if (status == TextToSpeech.SUCCESS) {
                 engine = candidate
                 val locale = studyLocale(language)
-                availableVoices = candidate.voices.orEmpty()
-                    .filter { it.locale.language == locale.language && it.locale.country == locale.country }
+                availableVoices = sortTtsVoices(
+                    candidate.voices.orEmpty()
+                        .filter { it.locale.language == locale.language && it.locale.country == locale.country },
+                )
                 val savedVoiceName = preferences.getString(voiceKey(), null)
                 selectedVoice = availableVoices.firstOrNull { it.name == savedVoiceName }
-                    ?: availableVoices.sortedWith(
-                        compareBy<Voice> { it.isNetworkConnectionRequired }
-                            .thenByDescending { it.quality }
-                            .thenBy { it.name.lowercase(Locale.ROOT) },
-                    ).firstOrNull()
+                    ?: availableVoices.firstOrNull()
                 selectedVoice?.let(candidate::setVoice) ?: candidate.setLanguage(locale)
                 candidate.setSpeechRate(speechRate)
                 if (savedVoiceName != null && selectedVoice?.name != savedVoiceName) {
@@ -2074,10 +2145,7 @@ private class SpeechEngineController(
             SpeechEngineState(
                 engine = engine,
                 isReady = engine != null,
-                voices = availableVoices.sortedWith(
-                    compareBy<Voice> { it.name != selectedVoice?.name }
-                        .thenBy { it.name.lowercase(Locale.ROOT) },
-                ),
+                voices = sortTtsVoices(availableVoices),
                 selectedVoiceName = selectedVoice?.name,
                 speechRate = speechRate,
             ),

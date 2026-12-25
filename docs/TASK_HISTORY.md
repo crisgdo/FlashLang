@@ -78,7 +78,9 @@ Cada tarefa foi enviada ao Codex como um prompt isolado, seguida de revisão do 
 | C4q | Redesign de Configurações e Unificação de FABs em Pílula (999dp) | Reconstrução do SettingsDialog (.dialog com cantos 28dp, ícone BlurOn 38x38dp e botão Concluído em pílula) e padronização de todos os Extended FABs do app (Importar, Criar prompt e Estudar) em RoundedCornerShape(999.dp) |
 | C4r | Estilização Visual de Lacunas (Cloze) e Redesign de Categorias | Composable ClozeSentenceText com InlineTextContent, bloco azul petróleo #164E63 com sublinhado neon ciano #38BDF8 e largura proporcional estável (zero layout shift); correção do bug de categoria vazia e redesign do CategoryManagerDialog (.dialog com cantos de 28dp, ícones de pasta 36x36dp e botão Concluído em pílula 999dp) |
 | C4t | Linha de Pronúncia Interativa com TTS e Bloqueio de Flip | Composable StudyCardPronunciationRow unificado com clip(12dp), ripple e Role.Button no verso dos cards de estudo (padrão e cloze), disparando áudio TTS e consumindo o clique para evitar a virada acidental do cartão |
-| c4r | Limpeza de warnings de deprecation | Migração de `hazeChild` → `hazeEffect` (`FloatingBottomDock`), `LocalClipboardManager` → `LocalClipboard` (`ImportScreen`, `PromptsScreen`) e `Locale("es", "ES")` → `Locale.forLanguageTag("es-ES")` (`StudyScreen`), zerando os warnings de `compileDebugKotlin` |
+| C4u | Redesign da ImportScreen no Padrão Onyx | Modernização visual da tela de importação: container Surface de 20dp para editor JSON monospace, botões rápidos Colar/Arquivo e botão Importar em pílulas totais (999dp), campo de categoria com ícone Folder e cantos de 16dp, card de validação e diálogo de duplicatas alinhados ao padrão Onyx |
+| c4v | Limpeza de warnings de deprecation | Migração de `hazeChild` → `hazeEffect` (`FloatingBottomDock`), `LocalClipboardManager` → `LocalClipboard` (`ImportScreen`, `PromptsScreen`) e `Locale("es", "ES")` → `Locale.forLanguageTag("es-ES")` (`StudyScreen`), zerando os warnings de `compileDebugKotlin` |
+
 
 Documentação: `README.md` atualizado até a Tarefa 26 (não menciona ainda o Backup).
 
