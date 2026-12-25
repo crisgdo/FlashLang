@@ -157,7 +157,6 @@ fun StudyScreen(
     }
     var studyMode by remember(state.deckId) { mutableStateOf(deckPreferences.getMode(state.deckId)) }
     val isInvertedMode = studyMode == StudyMode.INVERTED
-    val isInvertedModeAvailable = isInvertedModeAvailable(currentCard?.format)
     var autoplayEnabled by remember(state.deckId) { mutableStateOf(deckPreferences.isAutoplayEnabled(state.deckId)) }
     var wordRevealed by rememberSaveable(state.deckId, currentCard?.id) { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -342,7 +341,8 @@ fun StudyScreen(
                 StudyCard(
                     card = card,
                     isFlipped = state.isFlipped,
-                    pronunciationMode = studyMode == StudyMode.PRONUNCIATION,
+                    pronunciationMode = studyMode == StudyMode.PRONUNCIATION &&
+                        isStudyModeAvailable(StudyMode.PRONUNCIATION, card.format),
                     isInvertedMode = isInvertedMode,
                     wordRevealed = wordRevealed,
                     onClick = { if (!state.isSaving) viewModel.flipCard() },
@@ -414,9 +414,9 @@ fun StudyScreen(
     if (showStudyModeDialog) {
         StudyModeBottomSheet(
             currentMode = studyMode,
-            isInvertedModeAvailable = isInvertedModeAvailable,
+            currentCardFormat = currentCard?.format,
             onSelectMode = { mode ->
-                if (mode == StudyMode.INVERTED && !isInvertedModeAvailable) return@StudyModeBottomSheet
+                if (!isStudyModeAvailable(mode, currentCard?.format)) return@StudyModeBottomSheet
                 if (mode != studyMode) {
                     speechController.stop()
                     wordRevealed = false
@@ -451,7 +451,6 @@ fun StudyScreen(
         StudyOptionsBottomSheet(
             currentCard = currentCard,
             studyMode = studyMode,
-            isInvertedModeAvailable = isInvertedModeAvailable,
             autoplayEnabled = autoplayEnabled,
             selectedVoiceLabel = voiceLabel,
             onEditCard = { cardId ->
@@ -480,7 +479,6 @@ fun StudyScreen(
 private fun StudyOptionsBottomSheet(
     currentCard: FlashCard?,
     studyMode: StudyMode,
-    isInvertedModeAvailable: Boolean,
     autoplayEnabled: Boolean,
     selectedVoiceLabel: String,
     onEditCard: (Long) -> Unit,
@@ -608,15 +606,20 @@ private fun StudyOptionsBottomSheet(
                         style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    val isSavedModeAvailable = isStudyModeAvailable(studyMode, currentCard?.format)
                     Text(
                         text = when (studyMode) {
                             StudyMode.STANDARD -> "Padrão"
-                            StudyMode.INVERTED -> if (isInvertedModeAvailable) {
+                            StudyMode.INVERTED -> if (isSavedModeAvailable) {
                                 "Invertido"
                             } else {
                                 "Invertido (indisponível para lacuna)"
                             }
-                            StudyMode.PRONUNCIATION -> "Pronúncia (ouvir primeiro)"
+                            StudyMode.PRONUNCIATION -> if (isSavedModeAvailable) {
+                                "Pronúncia (ouvir primeiro)"
+                            } else {
+                                "Pronúncia (indisponível para lacuna)"
+                            }
                         },
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -635,7 +638,8 @@ private fun StudyOptionsBottomSheet(
             )
 
             // Item 4: Reproduzir automaticamente
-            val isPronunciation = studyMode == StudyMode.PRONUNCIATION
+            val isPronunciation = studyMode == StudyMode.PRONUNCIATION &&
+                isStudyModeAvailable(StudyMode.PRONUNCIATION, currentCard?.format)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -703,7 +707,7 @@ private val studyModeOptions = listOf(
 @Composable
 private fun StudyModeBottomSheet(
     currentMode: StudyMode,
-    isInvertedModeAvailable: Boolean,
+    currentCardFormat: String?,
     onSelectMode: (StudyMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -742,16 +746,9 @@ private fun StudyModeBottomSheet(
             )
 
             studyModeOptions.forEachIndexed { index, option ->
-                val isOptionEnabled = option.mode != StudyMode.INVERTED || isInvertedModeAvailable
-                val isSelected = if (option.mode == StudyMode.INVERTED) {
-                    isInvertedOptionChecked(
-                        isInvertedMode = currentMode == StudyMode.INVERTED,
-                        cardFormat = if (isInvertedModeAvailable) "basic" else "cloze",
-                    )
-                } else {
-                    currentMode == option.mode
-                }
-                val description = if (option.mode == StudyMode.INVERTED && !isInvertedModeAvailable) {
+                val isOptionEnabled = isStudyModeAvailable(option.mode, currentCardFormat)
+                val isSelected = isStudyModeOptionSelected(currentMode, option.mode, currentCardFormat)
+                val description = if (!isOptionEnabled) {
                     "Indisponível para cartões de lacuna"
                 } else {
                     option.description

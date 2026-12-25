@@ -83,6 +83,7 @@ Cada tarefa foi enviada ao Codex como um prompt isolado, seguida de revisão do 
 | c4x | Seletor de vozes TTS com categorias Offline/Online | Remoção da caixa de destaque do item selecionado (mantendo apenas o radio button), separação condicional em "Vozes offline" e "Vozes online" com divisores só entre itens da mesma seção, remoção do sufixo "(online)" redundante na lista e manutenção no resumo do `StudyOptionsBottomSheet` |
 | c4y | Recorte do ripple no cartão de estudo | Migração de `Card` em `StudyCard` para a sobrecarga nativa `Card(onClick = ..., shape = RoundedCornerShape(24.dp))` e adição de `.clip(RoundedCornerShape(12.dp))` antes do `.clickable` no termo do verso em `StudyScreen.kt` |
 | c4w | Modo de estudo Invertido | Conexão de `StudyMode.INVERTED` (persistido em `DeckStudyPreferences`) ao `StudyCard`: frente de cards básicos exibe apenas a tradução + badge "Invertido" (sem termo, IPA, botão de áudio nem autoplay); verso destaca o termo com tradução secundária; cards cloze e SM-2 inalterados; testes em `StudyPreferencesTest.kt` |
+| c4z | Desabilitar modo Invertido em cards cloze | Desabilitação visual e de clique da opção "Invertido" no `StudyModeBottomSheet` (`alpha(0.38f)`, desmarcada, subtítulo "Indisponível para cartões de lacuna") e subtítulo "Invertido (indisponível para lacuna)" no `StudyOptionsBottomSheet` em cards `cloze`, sem sobrescrever `DeckStudyPreferences`; teste em `StudyPreferencesTest.kt` |
 
 
 Documentação: `README.md` atualizado até a Tarefa 26 (não menciona ainda o Backup).

@@ -102,7 +102,7 @@ class StudyPreferencesTest {
                 isFlipped = true,
             ),
         )
-        assertTrue(
+        assertFalse(
             shouldAutoplayOnBack(
                 studyMode = StudyMode.PRONUNCIATION,
                 autoplayEnabled = true,
@@ -121,26 +121,61 @@ class StudyPreferencesTest {
     }
 
     @Test
-    fun clozeCardDisablesInvertedOptionWithoutResettingPersistedPreference() {
-        assertTrue(isInvertedModeAvailable("basic"))
-        assertTrue(isInvertedModeAvailable(null))
-        assertFalse(isInvertedModeAvailable("cloze"))
+    fun clozeCardDisablesInvertedAndPronunciationWithoutResettingPersistedPreferences() {
+        assertTrue(isStudyModeAvailable(StudyMode.STANDARD, "cloze"))
+        assertFalse(isStudyModeAvailable(StudyMode.INVERTED, "cloze"))
+        assertFalse(isStudyModeAvailable(StudyMode.PRONUNCIATION, "cloze"))
+
+        StudyMode.entries.forEach { mode ->
+            assertTrue(isStudyModeAvailable(mode, "basic"))
+            assertTrue(isStudyModeAvailable(mode, null))
+        }
 
         val store = FakeStudyPreferenceStore()
         val prefs = DeckStudyPreferences(store)
         prefs.setMode(77, StudyMode.INVERTED)
+        prefs.setMode(78, StudyMode.PRONUNCIATION)
 
-        // While viewing a cloze card, the option appears unchecked/disabled and does not invert rendering
-        assertFalse(isInvertedOptionChecked(prefs.isInvertedMode(77), "cloze"))
+        // While viewing a cloze card, STANDARD stays selectable; INVERTED and PRONUNCIATION appear unchecked/disabled
+        assertTrue(isStudyModeOptionSelected(StudyMode.STANDARD, StudyMode.STANDARD, "cloze"))
+        assertFalse(isStudyModeOptionSelected(prefs.getMode(77), StudyMode.INVERTED, "cloze"))
+        assertFalse(isStudyModeOptionSelected(prefs.getMode(78), StudyMode.PRONUNCIATION, "cloze"))
         assertFalse(shouldRenderInvertedCard(prefs.isInvertedMode(77), "cloze"))
+        assertFalse(
+            shouldAutoplayOnFront(
+                studyMode = prefs.getMode(78),
+                autoplayEnabled = true,
+                cardFormat = "cloze",
+                isFlipped = false,
+            ),
+        )
+        assertFalse(
+            shouldAutoplayOnBack(
+                studyMode = prefs.getMode(78),
+                autoplayEnabled = true,
+                cardFormat = "cloze",
+                isFlipped = true,
+            ),
+        )
 
-        // Persisted preference remains untouched
-        assertTrue(prefs.isInvertedMode(77))
-        assertEquals(StudyMode.INVERTED, DeckStudyPreferences(store).getMode(77))
+        // Persisted preferences remain completely untouched
+        val reloadedPrefs = DeckStudyPreferences(store)
+        assertTrue(reloadedPrefs.isInvertedMode(77))
+        assertEquals(StudyMode.INVERTED, reloadedPrefs.getMode(77))
+        assertEquals(StudyMode.PRONUNCIATION, reloadedPrefs.getMode(78))
 
-        // Returning to a basic card restores the inverted mode automatically
-        assertTrue(isInvertedOptionChecked(prefs.isInvertedMode(77), "basic"))
-        assertTrue(shouldRenderInvertedCard(prefs.isInvertedMode(77), "basic"))
+        // Returning to a basic card restores both modes automatically
+        assertTrue(isStudyModeOptionSelected(reloadedPrefs.getMode(77), StudyMode.INVERTED, "basic"))
+        assertTrue(shouldRenderInvertedCard(reloadedPrefs.isInvertedMode(77), "basic"))
+        assertTrue(isStudyModeOptionSelected(reloadedPrefs.getMode(78), StudyMode.PRONUNCIATION, "basic"))
+        assertTrue(
+            shouldAutoplayOnFront(
+                studyMode = reloadedPrefs.getMode(78),
+                autoplayEnabled = true,
+                cardFormat = "basic",
+                isFlipped = false,
+            ),
+        )
     }
 
     private class FakeStudyPreferenceStore : StudyPreferenceStore {

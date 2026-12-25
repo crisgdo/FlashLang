@@ -38,13 +38,17 @@ class DeckStudyPreferences(private val store: StudyPreferenceStore) {
 
 fun pronunciationSlowRate(selectedRate: Float): Float = selectedRate * 0.6f
 
+fun isStudyModeAvailable(mode: StudyMode, cardFormat: String?): Boolean =
+    mode == StudyMode.STANDARD || cardFormat != "cloze"
+
+fun isStudyModeOptionSelected(
+    savedMode: StudyMode,
+    optionMode: StudyMode,
+    cardFormat: String?,
+): Boolean = savedMode == optionMode && isStudyModeAvailable(optionMode, cardFormat)
+
 fun shouldRenderInvertedCard(isInvertedMode: Boolean, cardFormat: String): Boolean =
-    isInvertedMode && cardFormat != "cloze"
-
-fun isInvertedModeAvailable(cardFormat: String?): Boolean = cardFormat != "cloze"
-
-fun isInvertedOptionChecked(isInvertedMode: Boolean, cardFormat: String?): Boolean =
-    isInvertedMode && isInvertedModeAvailable(cardFormat)
+    isInvertedMode && isStudyModeAvailable(StudyMode.INVERTED, cardFormat)
 
 fun shouldAutoplayOnFront(
     studyMode: StudyMode,
@@ -53,6 +57,7 @@ fun shouldAutoplayOnFront(
     isFlipped: Boolean,
 ): Boolean = autoplayEnabled &&
     studyMode == StudyMode.PRONUNCIATION &&
+    isStudyModeAvailable(studyMode, cardFormat) &&
     cardFormat == "basic" &&
     !isFlipped
 
@@ -63,5 +68,6 @@ fun shouldAutoplayOnBack(
     isFlipped: Boolean,
 ): Boolean = autoplayEnabled &&
     studyMode == StudyMode.PRONUNCIATION &&
+    isStudyModeAvailable(studyMode, cardFormat) &&
     cardFormat == "cloze" &&
     isFlipped
