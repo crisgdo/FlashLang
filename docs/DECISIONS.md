@@ -101,6 +101,10 @@ App Android pessoal de flashcards para inglês e espanhol. O usuário gera baral
 
 - **Tipografia Archivo:** Integração da família Google Font "Archivo" com pesos Bold (700) e ExtraBold (800) via `androidx.compose.ui:ui-text-google-fonts` e certificados oficiais do Google Play Services (`font_certs.xml`), com fallback nativo sem interrupções em caso de ausência de rede. Aplicada no título principal ("Meus baralhos"), contadores do HeroBanner e cabeçalhos de seção de categorias.
 
+- **Design System Onyx OLED Refinado (`DESIGN.md` / `OnyxColors` / `OnyxComponents`):** Canvas OLED preto puro (`#000000`), overlays Obsidian (`#0A0A0C`), bordas hairline `1.dp` (`#222226` / `#1D1D21`) e laranja Onyx (`#FF7A00`) como único acento — sem paleta arco-íris em gráficos. Tokens centralizados em `MaterialTheme.onyxColors` (`DarkOnyxColors` e `LightOnyxColors`, preservando o tema claro e `OutlineDark` WCAG). Componentes compartilhados em `ui/components/OnyxComponents.kt` (`OnyxHairlineCard`, `OnyxFilterChip`, `OnyxHorizontalDivider`, `OnyxVerticalDivider`, `OnyxMicroTag`).
+- **Chips de filtro harmonizados:** `OnyxFilterChip` usa o mesmo estado ativo invertido (`#FAF7F6` / `#000000` no escuro; `#191817` / `#FFFFFF` no claro) tanto em *Meus baralhos* quanto em *Estatísticas*, reservando `#FF7A00` para ações primárias (`+ Importar`) e destaques de progresso.
+- **Direções aprovadas (Home e Stats):** *Meus baralhos* segue *Hairline Architectural* (Hero vazado com barra vertical laranja de `2.5.dp`, cards vazados sem quadrado de ícone, tag `CLOZE` dirigida pela projeção real `DeckListItem.hasClozeCards` em `cards.format = 'cloze'` — sem mudança de schema Room — e pendência com ponto laranja + `X hoje`). *Estatísticas* segue *Swiss Hairline Telemetry* (cabeçalho assimétrico em duas camadas, hastes finas responsivas para semana e mês, escala tonal `#2E2E33`/`#D4D4D8`/`#FF7A00`, nota SM-2 solta fora do card e percentuais pelo método dos maiores restos restrito a categorias com `count > 0`, garantindo `0 (0%)`).
+
 
 
 

@@ -100,6 +100,27 @@ class StudyStatsTrackerTest {
     }
 
     @Test
+    fun monthlyDailyReviews_returnsEveryDayOfMonthWithTodayMarked() {
+        val store = InMemoryStudyStatsStore()
+        val tracker = StudyStatsTracker(store)
+        val cal = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 14, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val day14 = cal.timeInMillis
+        tracker.recordReview(ReviewRating.GOOD, timestamp = day14)
+        tracker.recordReview(ReviewRating.EASY, timestamp = day14)
+
+        val monthly = tracker.getMonthlyDailyReviews(timestamp = day14)
+        assertEquals(30, monthly.size)
+        assertEquals("1", monthly.first().dayOfWeekLabel)
+        assertEquals("30", monthly.last().dayOfWeekLabel)
+        val today = monthly.first { it.isToday }
+        assertEquals("14", today.dayOfWeekLabel)
+        assertEquals(2, today.count)
+    }
+
+    @Test
     fun isConsecutiveDay_verifiesDatesProperly() {
         assertTrue(StudyStatsTracker.isConsecutiveDay("2026-11-14", "2026-11-15"))
         assertTrue(StudyStatsTracker.isConsecutiveDay("2026-10-31", "2026-11-01"))

@@ -4,5 +4,5 @@
     <color name="white">#FFFFFFFF</color>
     <color name="ic_launcher_background">#242424</color>
     <color name="window_background_light">#FFFAFAF9</color>
-    <color name="window_background_dark">#FF0B0B0C</color>
+    <color name="window_background_dark">#FF000000</color>
 </resources>

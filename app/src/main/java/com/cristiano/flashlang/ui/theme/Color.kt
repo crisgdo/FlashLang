@@ -2,9 +2,9 @@ package com.cristiano.flashlang.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Modo Escuro (Dark Mode) - Preto Onyx, Grafite e Laranja Neon
-val BackgroundDark = Color(0xFF0B0B0C) // Preto Onyx profundo
-val SurfaceDark = Color(0xFF141416) // Superfície grafite / vidro base
+// Modo Escuro (Dark Mode) - Preto OLED Puro, Obsidian e Laranja Onyx
+val BackgroundDark = Color(0xFF000000) // Preto OLED puro
+val SurfaceDark = Color(0xFF0A0A0C) // Obsidian profundo (overlays)
 val PrimaryDark = Color(0xFFFF7A00) // Laranja elétrico neon
 val OnPrimaryDark = Color(0xFF000000) // Preto para contraste máximo (8.04:1)
 val PrimaryContainerDark = Color(0xFF3A1D00) // Laranja profundo com baixa luminosidade
@@ -25,20 +25,20 @@ val OnErrorDark = Color(0xFF000000) // Preto (7.59:1 vs error)
 val ErrorContainerDark = Color(0xFF451010) // Borgonha / vermelho profundo
 val OnErrorContainerDark = Color(0xFFFFD1D1) // Rosa suave
 
-val OnSurfaceDark = Color(0xFFFAF7F6) // Branco suave (17.26:1 vs surface)
-val SurfaceVariantDark = Color(0xFF28272B) // Superfície intermediária
-val OnSurfaceVariantDark = Color(0xFFB1ADAB) // Cinza claro legível (7.54:1 vs container)
-val OutlineDark = Color(0xFF8D8987) // Bordas e divisores estruturais (5.31:1 vs surface)
+val OnSurfaceDark = Color(0xFFFAF7F6) // Branco suave (alto contraste OLED)
+val SurfaceVariantDark = Color(0xFF1E1E22) // Superfície intermediária
+val OnSurfaceVariantDark = Color(0xFFA1A1AA) // Cinza neutro legível (>7:1 vs container)
+val OutlineDark = Color(0xFF8D8987) // Bordas e divisores estruturais (>5:1 vs surface)
 val OutlineVariantDark = Color(0x1FFAF7F6) // Bordas e linhas sutis (rgba(250, 247, 246, 0.12))
 
-val SurfaceContainerLowestDark = Color(0xFF0B0B0C)
-val SurfaceContainerLowDark = Color(0xFF18181A)
-val SurfaceContainerDark = Color(0xFF1E1D20)
-val SurfaceContainerHighDark = Color(0xFF28272B)
-val SurfaceContainerHighestDark = Color(0xFF323136)
+val SurfaceContainerLowestDark = Color(0xFF000000)
+val SurfaceContainerLowDark = Color(0xFF0A0A0C)
+val SurfaceContainerDark = Color(0xFF141416)
+val SurfaceContainerHighDark = Color(0xFF1E1E22)
+val SurfaceContainerHighestDark = Color(0xFF2A2A2F)
 
 val InverseSurfaceDark = Color(0xFFFAF7F6)
-val InverseOnSurfaceDark = Color(0xFF141416)
+val InverseOnSurfaceDark = Color(0xFF000000)
 val InversePrimaryDark = Color(0xFFC84800)
 val ScrimDark = Color(0xFF000000)
 
@@ -116,3 +116,24 @@ val BadgeRedBackgroundDark = Color(0x29F87171) // rgba(248, 113, 113, 0.16)
 val BadgeRedTextDark = Color(0xFFF87171)
 val BadgeRedBackgroundLight = Color(0xFFFEE2E2)
 val BadgeRedTextLight = Color(0xFFDC2626)
+
+// Onyx OLED Refined tokens (DESIGN.md)
+val OnyxCanvasDark = Color(0xFF000000)
+val OnyxOverlayDark = Color(0xFF0A0A0C)
+val OnyxHairlineDark = Color(0xFF222226)
+val OnyxSubtleRuleDark = Color(0xFF1D1D21)
+val OnyxMutedDark = Color(0xFF52525B)
+val OnyxChartNewDark = Color(0xFF2E2E33)
+val OnyxChartLearningDark = Color(0xFFD4D4D8)
+val OnyxChartMasteredDark = Color(0xFFFF7A00)
+val OnyxEmptyDotDark = Color(0xFF3F3F46)
+
+val OnyxCanvasLight = Color(0xFFFAFAF9)
+val OnyxOverlayLight = Color(0xFFFFFFFF)
+val OnyxHairlineLight = Color(0xFFE4E2DF)
+val OnyxSubtleRuleLight = Color(0xFFECEAE7)
+val OnyxMutedLight = Color(0xFF78716C)
+val OnyxChartNewLight = Color(0xFFD6D3D1)
+val OnyxChartLearningLight = Color(0xFF57534E)
+val OnyxChartMasteredLight = Color(0xFFC84800)
+val OnyxEmptyDotLight = Color(0xFFD6D3D1)

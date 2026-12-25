@@ -8,9 +8,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
@@ -82,7 +85,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -99,18 +101,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cristiano.flashlang.data.model.DeckListItem
+import com.cristiano.flashlang.ui.components.OnyxFilterChip
+import com.cristiano.flashlang.ui.components.OnyxHairlineCard
+import com.cristiano.flashlang.ui.components.OnyxMicroTag
 import com.cristiano.flashlang.ui.settings.SettingsDialog
 import com.cristiano.flashlang.ui.theme.ArchivoFontFamily
+import com.cristiano.flashlang.ui.theme.onyxColors
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import com.cristiano.flashlang.ui.theme.BadgeAmberBackgroundDark
-import com.cristiano.flashlang.ui.theme.BadgeAmberBackgroundLight
-import com.cristiano.flashlang.ui.theme.BadgeAmberTextDark
-import com.cristiano.flashlang.ui.theme.BadgeAmberTextLight
-import com.cristiano.flashlang.ui.theme.BadgeGreenBackgroundDark
-import com.cristiano.flashlang.ui.theme.BadgeGreenBackgroundLight
-import com.cristiano.flashlang.ui.theme.BadgeGreenTextDark
-import com.cristiano.flashlang.ui.theme.BadgeGreenTextLight
 import java.util.Locale
 
 @Composable
@@ -206,6 +204,7 @@ fun HomeScreen(
     }.sortedWith(compareBy<DeckCategorySection> { it.category == "Sem categoria" }.thenBy { it.category.lowercase(Locale.ROOT) })
 
     Scaffold(
+        containerColor = MaterialTheme.onyxColors.canvas,
         topBar = {
             Row(
                 modifier = Modifier
@@ -341,9 +340,9 @@ fun HomeScreen(
                 ) {
                     items(categoryTabs.size, key = { categoryTabs[it].key }) { index ->
                         val tab = categoryTabs[index]
-                        CategoryFilterChip(
+                        OnyxFilterChip(
                             label = tab.label,
-                            isSelected = pagerState.currentPage == index,
+                            selected = pagerState.currentPage == index,
                             onClick = {
                                 coroutineScope.launch {
                                     pagerState.animateScrollToPage(index)
@@ -555,97 +554,51 @@ fun HomeScreen(
 }
 
 @Composable
-private fun CategoryFilterChip(
-    label: String,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-) {
-    val isDark = isSystemInDarkTheme()
-    val containerColor = if (isSelected) {
-        if (isDark) Color(0xFFFAF7F6) else Color(0xFF191817)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
-    val contentColor = if (isSelected) {
-        if (isDark) Color(0xFF0B0B0C) else Color.White
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(999.dp),
-        color = containerColor,
-        border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.5f)),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 13.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            ),
-            color = contentColor,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
-        )
-    }
-}
-
-@Composable
 private fun HeroBanner(
     totalPending: Int,
     totalDecks: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isDark = isSystemInDarkTheme()
+    val onyx = MaterialTheme.onyxColors
 
-    val baseColor = if (isDark) Color(0xFF242327) else Color(0xFFFFF7ED)
-    val borderColor = if (isDark) Color(0x59FF7A00) else Color(0xFFFED7AA)
-    val tagColor = if (isDark) Color(0xFFFF7A00) else Color(0xFFC84800)
-    val countColor = if (isDark) Color(0xFFFAF7F6) else Color(0xFF191817)
-    val subtitleColor = if (isDark) Color(0xFFB1ADAB) else Color(0xFF57534E)
-
-    val glowGradient = Brush.radialGradient(
-        colors = if (isDark) {
-            listOf(Color(0x33FF7A00), Color.Transparent)
-        } else {
-            listOf(Color(0x1AFF7A00), Color.Transparent)
-        },
-        center = Offset(Float.POSITIVE_INFINITY, 0f),
-        radius = 480f,
-    )
-
-    Surface(
+    OnyxHairlineCard(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = baseColor,
-        border = BorderStroke(1.dp, borderColor),
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(16.dp),
+        containerColor = onyx.canvas,
+        modifier = modifier.fillMaxWidth(),
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(glowGradient)
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+                .height(IntrinsicSize.Min),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
+            Box(
+                modifier = Modifier
+                    .width(2.5.dp)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Column {
-                    Text(
-                        text = "PARA REVISAR HOJE",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp,
-                        ),
-                        color = tagColor,
-                    )
-                    Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "PARA REVISAR HOJE",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.0.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
                     Text(
                         text = "$totalPending cards",
                         style = MaterialTheme.typography.headlineLarge.copy(
@@ -653,28 +606,36 @@ private fun HeroBanner(
                             fontSize = 34.sp,
                             fontWeight = FontWeight.ExtraBold,
                             lineHeight = 38.sp,
+                            letterSpacing = (-1.0).sp,
+                            fontFeatureSettings = "tnum",
                         ),
-                        color = countColor,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = if (totalPending == 0 && totalDecks > 0) "Tudo em dia!" else "em $totalDecks ${if (totalDecks == 1) "baralho" else "baralhos"}",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = subtitleColor,
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.ChevronRight,
-                        contentDescription = "Ver estatísticas",
-                        tint = subtitleColor,
-                        modifier = Modifier.size(16.dp),
-                    )
+                    Spacer(Modifier.width(12.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.padding(bottom = 3.dp),
+                    ) {
+                        Text(
+                            text = if (totalPending == 0 && totalDecks > 0) "Tudo em dia!" else "em $totalDecks ${if (totalDecks == 1) "baralho" else "baralhos"}",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.ChevronRight,
+                            contentDescription = "Ver estatísticas",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         }
@@ -693,44 +654,54 @@ private fun SectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onToggleCollapse)
+            .heightIn(min = 48.dp)
             .padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            text = category,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = ArchivoFontFamily,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.ExtraBold,
-            ),
-            color = MaterialTheme.colorScheme.onBackground,
-        )
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f),
         ) {
+            Text(
+                text = category,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = ArchivoFontFamily,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 text = "$deckCount ${if (deckCount == 1) "baralho" else "baralhos"} · $pendingCount hoje",
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal,
+                    fontFeatureSettings = "tnum",
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Icon(
-                imageVector = Icons.Outlined.KeyboardArrowDown,
-                contentDescription = if (isCollapsed) "Expandir $category" else "Recolher $category",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(20.dp)
-                    .rotate(if (isCollapsed) -90f else 0f),
+                maxLines = 1,
+                softWrap = false,
             )
         }
+        Icon(
+            imageVector = Icons.Outlined.KeyboardArrowDown,
+            contentDescription = if (isCollapsed) "Expandir $category" else "Recolher $category",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .size(20.dp)
+                .rotate(if (isCollapsed) -90f else 0f),
+        )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HomeDeckRow(
     item: DeckListItem,
@@ -741,22 +712,12 @@ private fun HomeDeckRow(
     onCategory: () -> Unit,
 ) {
     var menuExpanded by remember(item.deck.id) { mutableStateOf(false) }
-    val isDark = isSystemInDarkTheme()
 
-    val amberBg = if (isDark) BadgeAmberBackgroundDark else BadgeAmberBackgroundLight
-    val amberText = if (isDark) BadgeAmberTextDark else BadgeAmberTextLight
-    val greenBg = if (isDark) BadgeGreenBackgroundDark else BadgeGreenBackgroundLight
-    val greenText = if (isDark) BadgeGreenTextDark else BadgeGreenTextLight
-
-    Surface(
+    OnyxHairlineCard(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = if (menuExpanded) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-        },
+        containerColor = MaterialTheme.onyxColors.canvas,
+        highlighted = menuExpanded,
         modifier = Modifier
             .fillMaxWidth()
             .semantics {
@@ -767,27 +728,13 @@ private fun HomeDeckRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                modifier = Modifier.size(44.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.MenuBook,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-
             Column(
                 modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = item.deck.name,
@@ -800,26 +747,58 @@ private fun HomeDeckRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = "${languageName(item.deck.language)} · ${item.cardCount} cards",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 3.dp),
-                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "${languageName(item.deck.language)} · ${item.cardCount} cards",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.sp,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (item.hasClozeCards) {
+                        OnyxMicroTag(text = "CLOZE")
+                    }
+                }
             }
 
-            Surface(
-                shape = CircleShape,
-                color = if (item.pendingCount > 0) amberBg else greenBg,
-            ) {
+            if (item.pendingCount > 0) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(end = 2.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                    Text(
+                        text = "${item.pendingCount} hoje",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            } else {
                 Text(
-                    text = if (item.pendingCount > 0) "${item.pendingCount} hoje" else "Em dia",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
+                    text = "Em dia",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
                     ),
-                    color = if (item.pendingCount > 0) amberText else greenText,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 2.dp),
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -828,7 +807,7 @@ private fun HomeDeckRow(
             Box {
                 IconButton(
                     onClick = { menuExpanded = true },
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         Icons.Outlined.MoreVert,
@@ -836,9 +815,9 @@ private fun HomeDeckRow(
                         tint = if (menuExpanded) {
                             MaterialTheme.colorScheme.primary
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 DropdownMenu(

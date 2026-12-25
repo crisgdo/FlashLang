@@ -193,9 +193,10 @@ class DeckRepositoryTest {
         override fun observeDecksWithCardCount(now: Long): Flow<List<DeckListItem>> =
             MutableStateFlow(decks.map { deck ->
                 DeckListItem(
-                    deck,
-                    cards.count { it.deckId == deck.id },
-                    cards.count { it.deckId == deck.id && it.dueAt <= now },
+                    deck = deck,
+                    cardCount = cards.count { it.deckId == deck.id },
+                    pendingCount = cards.count { it.deckId == deck.id && it.dueAt <= now },
+                    clozeCount = cards.count { it.deckId == deck.id && it.format.trim().equals("cloze", ignoreCase = true) },
                 )
             })
         override suspend fun getDecks(): List<Deck> = decks.toList()

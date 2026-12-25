@@ -115,6 +115,29 @@ class StudyStatsTracker(private val store: StudyStatsStore) {
         }
     }
 
+    fun getMonthlyDailyReviews(timestamp: Long = System.currentTimeMillis()): List<DailyReviewStat> {
+        val todayIso = formatDateIso(timestamp)
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = timestamp
+            set(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val maxDays = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        return (1..maxDays).map { day ->
+            cal.set(Calendar.DAY_OF_MONTH, day)
+            val dateIso = formatDateIso(cal.timeInMillis)
+            DailyReviewStat(
+                dayOfWeekLabel = day.toString(),
+                dateIso = dateIso,
+                count = store.getInt(reviewCountKey(dateIso), 0),
+                isToday = dateIso == todayIso,
+            )
+        }
+    }
+
     fun getMonthlyReviewsTotal(timestamp: Long = System.currentTimeMillis()): Int {
         val cal = Calendar.getInstance().apply {
             timeInMillis = timestamp

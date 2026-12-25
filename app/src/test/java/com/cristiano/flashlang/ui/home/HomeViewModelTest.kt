@@ -97,6 +97,59 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun decks_detectsClozeFromCardFormatRegardlessOfTitle() = runBlocking {
+        val dao = FakeDeckDao()
+        val repository = DeckRepository(dao)
+        val clozeDeckId = repository.insertDeck(Deck(name = "Gramática Essencial", language = "en"))
+        val basicDeckId = repository.insertDeck(Deck(name = "Notas (Cloze)", language = "en"))
+
+        dao.insertCards(
+            listOf(
+                Card(
+                    id = 1,
+                    deckId = clozeDeckId,
+                    term = "algorithm",
+                    type = "word",
+                    termTranslation = "algoritmo",
+                    example = "This ___ is efficient.",
+                    exampleTranslation = "Este algoritmo é eficiente.",
+                    format = " cloze ",
+                ),
+                Card(
+                    id = 2,
+                    deckId = basicDeckId,
+                    term = "hello",
+                    type = "word",
+                    termTranslation = "olá",
+                    example = "Hello world.",
+                    exampleTranslation = "Olá mundo.",
+                    format = "basic",
+                ),
+            ),
+        )
+
+        val testScope = CoroutineScope(Job() + Dispatchers.Unconfined)
+        try {
+            val viewModel = HomeViewModel(
+                repository = repository,
+                timeFlow = MutableStateFlow(1000L),
+                coroutineScope = testScope,
+            )
+
+            val items = viewModel.decks.first { it.size == 2 }
+            val realClozeDeck = items.first { it.deck.id == clozeDeckId }
+            val titleOnlyDeck = items.first { it.deck.id == basicDeckId }
+
+            assertEquals(1, realClozeDeck.clozeCount)
+            assertTrue(realClozeDeck.hasClozeCards)
+            assertEquals(0, titleOnlyDeck.clozeCount)
+            assertTrue(!titleOnlyDeck.hasClozeCards)
+        } finally {
+            testScope.cancel()
+        }
+    }
+
+    @Test
     fun factory_createsHomeViewModelSuccessfully() {
         val dao = FakeDeckDao()
         val repository = DeckRepository(dao)
@@ -138,9 +191,10 @@ class HomeViewModelTest {
         override fun observeDecksWithCardCount(now: Long): Flow<List<DeckListItem>> =
             MutableStateFlow(decks.map { deck ->
                 DeckListItem(
-                    deck,
-                    cards.count { it.deckId == deck.id },
-                    cards.count { it.deckId == deck.id && it.dueAt <= now },
+                    deck = deck,
+                    cardCount = cards.count { it.deckId == deck.id },
+                    pendingCount = cards.count { it.deckId == deck.id && it.dueAt <= now },
+                    clozeCount = cards.count { it.deckId == deck.id && it.format.trim().equals("cloze", ignoreCase = true) },
                 )
             })
 

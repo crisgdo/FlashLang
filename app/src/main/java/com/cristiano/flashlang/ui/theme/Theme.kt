@@ -22,6 +22,21 @@ data class ExtendedColors(
     val onWarningContainer: Color,
 )
 
+@Immutable
+data class OnyxColors(
+    val canvas: Color,
+    val overlay: Color,
+    val hairlineBorder: Color,
+    val subtleRule: Color,
+    val mutedText: Color,
+    val chipActiveContainer: Color,
+    val chipActiveContent: Color,
+    val chartNew: Color,
+    val chartLearning: Color,
+    val chartMastered: Color,
+    val chartEmptyDot: Color,
+)
+
 val LocalExtendedColors = staticCompositionLocalOf {
     ExtendedColors(
         success = Color.Unspecified,
@@ -35,9 +50,57 @@ val LocalExtendedColors = staticCompositionLocalOf {
     )
 }
 
+val LocalOnyxColors = staticCompositionLocalOf {
+    OnyxColors(
+        canvas = Color.Unspecified,
+        overlay = Color.Unspecified,
+        hairlineBorder = Color.Unspecified,
+        subtleRule = Color.Unspecified,
+        mutedText = Color.Unspecified,
+        chipActiveContainer = Color.Unspecified,
+        chipActiveContent = Color.Unspecified,
+        chartNew = Color.Unspecified,
+        chartLearning = Color.Unspecified,
+        chartMastered = Color.Unspecified,
+        chartEmptyDot = Color.Unspecified,
+    )
+}
+
 val MaterialTheme.extendedColors: ExtendedColors
     @Composable
     get() = LocalExtendedColors.current
+
+val MaterialTheme.onyxColors: OnyxColors
+    @Composable
+    get() = LocalOnyxColors.current
+
+val DarkOnyxColors = OnyxColors(
+    canvas = OnyxCanvasDark,
+    overlay = OnyxOverlayDark,
+    hairlineBorder = OnyxHairlineDark,
+    subtleRule = OnyxSubtleRuleDark,
+    mutedText = OnyxMutedDark,
+    chipActiveContainer = Color(0xFFFAF7F6),
+    chipActiveContent = Color(0xFF000000),
+    chartNew = OnyxChartNewDark,
+    chartLearning = OnyxChartLearningDark,
+    chartMastered = OnyxChartMasteredDark,
+    chartEmptyDot = OnyxEmptyDotDark,
+)
+
+val LightOnyxColors = OnyxColors(
+    canvas = OnyxCanvasLight,
+    overlay = OnyxOverlayLight,
+    hairlineBorder = OnyxHairlineLight,
+    subtleRule = OnyxSubtleRuleLight,
+    mutedText = OnyxMutedLight,
+    chipActiveContainer = Color(0xFF191817),
+    chipActiveContent = Color(0xFFFFFFFF),
+    chartNew = OnyxChartNewLight,
+    chartLearning = OnyxChartLearningLight,
+    chartMastered = OnyxChartMasteredLight,
+    chartEmptyDot = OnyxEmptyDotLight,
+)
 
 val DarkExtendedColors = ExtendedColors(
     success = SuccessDark,
@@ -142,10 +205,12 @@ fun FlashLangTheme(
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
+    val onyxColors = if (darkTheme) DarkOnyxColors else LightOnyxColors
     val spacing = Spacing()
 
     CompositionLocalProvider(
         LocalExtendedColors provides extendedColors,
+        LocalOnyxColors provides onyxColors,
         LocalSpacing provides spacing,
     ) {
         MaterialTheme(

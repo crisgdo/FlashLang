@@ -38,9 +38,51 @@ data class StatsUiState(
     val learningPercentage: Int = 0,
     val masteredPercentage: Int = 0,
     val weeklyBars: List<DailyBarData> = emptyList(),
+    val monthlyBars: List<DailyBarData> = emptyList(),
     val totalPeriodReviews: Int = 0,
     val isLoading: Boolean = true,
 )
+
+/**
+ * Computes integer percentages summing to 100 using the Largest Remainder Method,
+ * restricted strictly to buckets with count > 0 so zero-count buckets always report 0%.
+ * Ties break by descending bucket index (mastered -> learning -> new).
+ */
+internal fun computeDistributionPercentages(
+    newCount: Int,
+    learningCount: Int,
+    masteredCount: Int,
+): Triple<Int, Int, Int> {
+    val counts = listOf(
+        newCount.coerceAtLeast(0),
+        learningCount.coerceAtLeast(0),
+        masteredCount.coerceAtLeast(0),
+    )
+    val total = counts.sum()
+    if (total == 0) return Triple(0, 0, 0)
+
+    val result = MutableList(counts.size) { 0 }
+    val remainders = mutableListOf<Pair<Int, Int>>() // index to numerator remainder
+    var allocated = 0
+
+    counts.forEachIndexed { index, count ->
+        if (count > 0) {
+            val numerator = count * 100
+            val floorPct = numerator / total
+            result[index] = floorPct
+            allocated += floorPct
+            remainders += index to (numerator % total)
+        }
+    }
+
+    val remaining = (100 - allocated).coerceAtLeast(0)
+    remainders
+        .sortedWith(compareByDescending<Pair<Int, Int>> { it.second }.thenByDescending { it.first })
+        .take(remaining)
+        .forEach { (index, _) -> result[index] += 1 }
+
+    return Triple(result[0], result[1], result[2])
+}
 
 class StatsViewModel(
     private val repository: DeckRepository,
@@ -79,9 +121,11 @@ class StatsViewModel(
         val learningCount = cards.count { it.repetitions > 0 && it.intervalDays < 21 }
         val masteredCount = cards.count { it.intervalDays >= 21 }
 
-        val newPct = if (totalCards > 0) ((newCount * 100f) / totalCards).toInt() else 0
-        val learningPct = if (totalCards > 0) ((learningCount * 100f) / totalCards).toInt() else 0
-        val masteredPct = if (totalCards > 0) (100 - newPct - learningPct).coerceAtLeast(0) else 0
+        val (newPct, learningPct, masteredPct) = computeDistributionPercentages(
+            newCount = newCount,
+            learningCount = learningCount,
+            masteredCount = masteredCount,
+        )
 
         val trackedToday = statsTracker.getReviewedToday(now)
         val fallbackToday = if (trackedToday == 0) cards.count { it.repetitions > 0 && it.dueAt > now } else trackedToday
@@ -111,6 +155,17 @@ class StatsViewModel(
             )
         }
 
+        val rawMonthly = statsTracker.getMonthlyDailyReviews(now)
+        val maxMonthly = rawMonthly.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
+        val monthlyBars = rawMonthly.map { stat ->
+            DailyBarData(
+                label = stat.dayOfWeekLabel,
+                count = stat.count,
+                isToday = stat.isToday,
+                heightRatio = if (stat.count == 0) 0f else (stat.count.toFloat() / maxMonthly.toFloat()).coerceIn(0.12f, 1f),
+            )
+        }
+
         val totalPeriodReviews = when (_uiState.value.selectedPeriod) {
             StatsPeriod.THIS_WEEK -> rawWeekly.sumOf { it.count }
             StatsPeriod.THIS_MONTH -> statsTracker.getMonthlyReviewsTotal(now).coerceAtLeast(rawWeekly.sumOf { it.count })
@@ -129,6 +184,7 @@ class StatsViewModel(
                 learningPercentage = learningPct,
                 masteredPercentage = masteredPct,
                 weeklyBars = weeklyBars,
+                monthlyBars = monthlyBars,
                 totalPeriodReviews = totalPeriodReviews,
                 isLoading = false,
             )

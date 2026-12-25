@@ -124,11 +124,75 @@ class StatsViewModelTest {
     }
 
     @Test
-    fun selectPeriod_updatesSelectedPeriod() = runBlocking {
+    fun computeStats_zeroMasteredCountAlwaysReportsZeroPercent() = runBlocking {
         val fakeDao = FakeDeckDao()
         val repository = DeckRepository(fakeDao)
         val statsStore = InMemoryStudyStatsStore()
         val statsTracker = StudyStatsTracker(statsStore)
+
+        repeat(35) { idx ->
+            fakeDao.cards += Card(
+                id = idx.toLong() + 1L,
+                deckId = 1,
+                term = "new-$idx",
+                type = "word",
+                termTranslation = "novo-$idx",
+                example = "",
+                exampleTranslation = "",
+                repetitions = 0,
+                intervalDays = 0,
+            )
+        }
+        repeat(2) { idx ->
+            fakeDao.cards += Card(
+                id = 100L + idx,
+                deckId = 1,
+                term = "learn-$idx",
+                type = "word",
+                termTranslation = "aprend-$idx",
+                example = "",
+                exampleTranslation = "",
+                repetitions = 1,
+                intervalDays = 3,
+            )
+        }
+
+        val testScope = CoroutineScope(Job() + Dispatchers.Unconfined)
+        try {
+            val viewModel = StatsViewModel(repository, statsTracker, coroutineScope = testScope)
+            val state = viewModel.uiState.first { !it.isLoading }
+
+            assertEquals(37, state.totalCards)
+            assertEquals(35, state.newCount)
+            assertEquals(2, state.learningCount)
+            assertEquals(0, state.masteredCount)
+            assertEquals(95, state.newPercentage)
+            assertEquals(5, state.learningPercentage)
+            assertEquals(0, state.masteredPercentage)
+            assertEquals(100, state.newPercentage + state.learningPercentage + state.masteredPercentage)
+        } finally {
+            testScope.cancel()
+        }
+    }
+
+    @Test
+    fun computeDistributionPercentages_handlesEdgeCasesStrictly() {
+        assertEquals(Triple(0, 0, 0), computeDistributionPercentages(0, 0, 0))
+        assertEquals(Triple(0, 0, 100), computeDistributionPercentages(0, 0, 4))
+        assertEquals(Triple(0, 33, 67), computeDistributionPercentages(0, 1, 2))
+        assertEquals(Triple(95, 5, 0), computeDistributionPercentages(35, 2, 0))
+        assertEquals(Triple(33, 33, 34), computeDistributionPercentages(1, 1, 1))
+    }
+
+    @Test
+    fun selectPeriod_updatesSelectedPeriodAndPopulatesMonthlyBars() = runBlocking {
+        val fakeDao = FakeDeckDao()
+        val repository = DeckRepository(fakeDao)
+        val statsStore = InMemoryStudyStatsStore()
+        val statsTracker = StudyStatsTracker(statsStore)
+
+        val now = System.currentTimeMillis()
+        statsTracker.recordReview(ReviewRating.GOOD, timestamp = now)
 
         val testScope = CoroutineScope(Job() + Dispatchers.Unconfined)
         try {
@@ -137,6 +201,8 @@ class StatsViewModelTest {
 
             val state = viewModel.uiState.value
             assertEquals(StatsPeriod.THIS_MONTH, state.selectedPeriod)
+            assertEquals(true, state.monthlyBars.size in 28..31)
+            assertEquals(1, state.monthlyBars.first { it.isToday }.count)
         } finally {
             testScope.cancel()
         }

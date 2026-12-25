@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cristiano.flashlang.ui.theme.onyxColors
 import dev.chrisbanes.haze.HazeDefaults
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
@@ -93,14 +94,16 @@ fun FloatingBottomDock(
     val isDark = isSystemInDarkTheme()
 
     val containerColor = if (isDark) {
-        Color(0xF808080A) // ~97% de opacidade em preto profundo
+        Color(0xF80A0A0C) // ~97% de opacidade em Obsidian profundo (#0A0A0C)
     } else {
         Color(0xF5FFFFFF) // ~96% opacidade
     }
 
-    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
-        alpha = if (isDark) 0.35f else 0.55f,
-    )
+    val borderColor = if (isDark) {
+        MaterialTheme.onyxColors.hairlineBorder
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    }
 
     val isBlurActive = glassmorphismEnabled && hazeState != null
 
@@ -119,7 +122,7 @@ fun FloatingBottomDock(
         baseModifier.hazeEffect(
             state = hazeState,
             style = HazeDefaults.style(
-                backgroundColor = if (isDark) Color(0xD908080A) else Color(0xB3FFFFFF),
+                backgroundColor = if (isDark) Color(0xD90A0A0C) else Color(0xB3FFFFFF),
                 blurRadius = 24.dp,
                 noiseFactor = 0.05f,
             ),

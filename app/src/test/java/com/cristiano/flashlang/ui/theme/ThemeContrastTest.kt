@@ -91,4 +91,17 @@ class ThemeContrastTest {
         assertMinContrast(LightExtendedColors.onSuccessContainer, LightExtendedColors.successContainer, 4.5, "onSuccessContainer vs successContainer", "Light Mode")
         assertMinContrast(LightExtendedColors.onWarningContainer, LightExtendedColors.warningContainer, 4.5, "onWarningContainer vs warningContainer", "Light Mode")
     }
+
+    @Test
+    fun onyxColors_meetWcagContrastRequirements() {
+        assertMinContrast(DarkOnyxColors.chipActiveContent, DarkOnyxColors.chipActiveContainer, 4.5, "chipActiveContent vs chipActiveContainer", "Dark Onyx")
+        assertMinContrast(DarkColorScheme.onSurface, DarkOnyxColors.canvas, 4.5, "onSurface vs canvas", "Dark Onyx")
+        assertMinContrast(DarkColorScheme.onSurfaceVariant, DarkOnyxColors.canvas, 4.5, "onSurfaceVariant vs canvas", "Dark Onyx")
+        assertMinContrast(DarkColorScheme.onPrimary, DarkOnyxColors.chartMastered, 4.5, "onPrimary vs chartMastered", "Dark Onyx")
+
+        assertMinContrast(LightOnyxColors.chipActiveContent, LightOnyxColors.chipActiveContainer, 4.5, "chipActiveContent vs chipActiveContainer", "Light Onyx")
+        assertMinContrast(LightColorScheme.onSurface, LightOnyxColors.canvas, 4.5, "onSurface vs canvas", "Light Onyx")
+        assertMinContrast(LightColorScheme.onSurfaceVariant, LightOnyxColors.canvas, 4.5, "onSurfaceVariant vs canvas", "Light Onyx")
+        assertMinContrast(LightColorScheme.onPrimary, LightOnyxColors.chartMastered, 4.5, "onPrimary vs chartMastered", "Light Onyx")
+    }
 }

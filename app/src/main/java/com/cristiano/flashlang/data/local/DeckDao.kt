@@ -34,7 +34,7 @@ interface DeckDao {
     @Query("SELECT * FROM decks ORDER BY createdAt DESC")
     fun observeDecks(): Flow<List<Deck>>
 
-    @Query("SELECT decks.*, (SELECT COUNT(*) FROM cards WHERE cards.deckId = decks.id) AS cardCount, (SELECT COUNT(*) FROM cards WHERE cards.deckId = decks.id AND cards.dueAt <= :now) AS pendingCount FROM decks ORDER BY createdAt DESC")
+    @Query("SELECT decks.*, (SELECT COUNT(*) FROM cards WHERE cards.deckId = decks.id) AS cardCount, (SELECT COUNT(*) FROM cards WHERE cards.deckId = decks.id AND cards.dueAt <= :now) AS pendingCount, (SELECT COUNT(*) FROM cards WHERE cards.deckId = decks.id AND LOWER(TRIM(cards.format)) = 'cloze') AS clozeCount FROM decks ORDER BY createdAt DESC")
     fun observeDecksWithCardCount(now: Long): Flow<List<DeckListItem>>
 
     @Query("SELECT * FROM decks ORDER BY createdAt DESC")
