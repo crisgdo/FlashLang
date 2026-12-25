@@ -80,6 +80,7 @@ Cada tarefa foi enviada ao Codex como um prompt isolado, seguida de revisão do 
 | C4t | Linha de Pronúncia Interativa com TTS e Bloqueio de Flip | Composable StudyCardPronunciationRow unificado com clip(12dp), ripple e Role.Button no verso dos cards de estudo (padrão e cloze), disparando áudio TTS e consumindo o clique para evitar a virada acidental do cartão |
 | C4u | Redesign da ImportScreen no Padrão Onyx | Modernização visual da tela de importação: container Surface de 20dp para editor JSON monospace, botões rápidos Colar/Arquivo e botão Importar em pílulas totais (999dp), campo de categoria com ícone Folder e cantos de 16dp, card de validação e diálogo de duplicatas alinhados ao padrão Onyx |
 | c4v | Limpeza de warnings de deprecation | Migração de `hazeChild` → `hazeEffect` (`FloatingBottomDock`), `LocalClipboardManager` → `LocalClipboard` (`ImportScreen`, `PromptsScreen`) e `Locale("es", "ES")` → `Locale.forLanguageTag("es-ES")` (`StudyScreen`), zerando os warnings de `compileDebugKotlin` |
+| c4x | Seletor de vozes TTS com categorias Offline/Online | Remoção da caixa de destaque do item selecionado (mantendo apenas o radio button), separação condicional em "Vozes offline" e "Vozes online" com divisores só entre itens da mesma seção, remoção do sufixo "(online)" redundante na lista e manutenção no resumo do `StudyOptionsBottomSheet` |
 
 
 Documentação: `README.md` atualizado até a Tarefa 26 (não menciona ainda o Backup).

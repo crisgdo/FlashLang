@@ -1171,6 +1171,7 @@ private fun StudyCard(
     modifier: Modifier = Modifier,
 ) {
     val rotation by animateFloatAsState(if (isFlipped) 180f else 0f, label = "cardFlip")
+    val cardShape = RoundedCornerShape(24.dp)
 
     Box(
         modifier = modifier,
@@ -1182,7 +1183,7 @@ private fun StudyCard(
                 .matchParentSize()
                 .padding(horizontal = 24.dp)
                 .offset(y = (-12).dp),
-            shape = RoundedCornerShape(24.dp),
+            shape = cardShape,
             color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
         ) {}
@@ -1193,18 +1194,18 @@ private fun StudyCard(
                 .matchParentSize()
                 .padding(horizontal = 12.dp)
                 .offset(y = (-6).dp),
-            shape = RoundedCornerShape(24.dp),
+            shape = cardShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
         ) {}
 
         // Cartão Principal:
         Card(
+            onClick = onClick,
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { rotationY = rotation }
-                .clickable(onClick = onClick),
-            shape = RoundedCornerShape(24.dp),
+                .graphicsLayer { rotationY = rotation },
+            shape = cardShape,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface,
             ),
@@ -1693,6 +1694,7 @@ private fun StudyCard(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable { onSpeak(card.term) }
                                 .padding(vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
