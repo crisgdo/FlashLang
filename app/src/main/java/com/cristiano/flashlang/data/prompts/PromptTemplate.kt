@@ -22,7 +22,11 @@ data class PromptTemplate(
     val inputs: Set<PromptInput>,
     val needsLanguage: Boolean,
     val generatesDeck: Boolean = true,
-)
+    val cardFormat: String = "basic",
+) {
+    val isCloze: Boolean
+        get() = cardFormat.equals("cloze", ignoreCase = true)
+}
 
 data class PromptInputValues(
     val text: String = "",

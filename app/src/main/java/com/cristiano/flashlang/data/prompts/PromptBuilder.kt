@@ -14,6 +14,10 @@ inglês e "es" para espanhol; ipa entre barras, em inglês americano
 (en) ou espanhol da Espanha (es); note curta e em português; use
 cloze apenas se o prompt pedir lacunas."""
 
+fun isClozePromptBody(body: String): Boolean =
+    body.contains("\"format\": \"cloze\"", ignoreCase = true) ||
+        body.contains("format: cloze", ignoreCase = true)
+
 fun canGeneratePrompt(template: PromptTemplate, values: PromptInputValues): Boolean =
     template.inputs.filter { it.required }.all { input ->
         valueFor(input.type, values).isNotBlank()
@@ -78,6 +82,7 @@ fun UserPrompt.toPromptTemplate(): PromptTemplate {
         inputs = detectedInputs,
         needsLanguage = body.contains("{{IDIOMA}}"),
         generatesDeck = generatesDeck,
+        cardFormat = if (isClozePromptBody(body)) "cloze" else "basic",
     )
 }
 

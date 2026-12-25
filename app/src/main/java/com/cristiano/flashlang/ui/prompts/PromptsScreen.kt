@@ -94,14 +94,10 @@ import com.cristiano.flashlang.data.prompts.PromptTemplate
 import com.cristiano.flashlang.data.prompts.PromptTemplates
 import com.cristiano.flashlang.data.prompts.buildPrompt
 import com.cristiano.flashlang.data.prompts.canGeneratePrompt
+import com.cristiano.flashlang.data.prompts.isClozePromptBody
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
-
-internal fun isClozePrompt(id: String, body: String): Boolean =
-    id.equals("cloze-text-sentences", ignoreCase = true) ||
-        body.contains("\"format\": \"cloze\"", ignoreCase = true) ||
-        body.contains("format: cloze", ignoreCase = true)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -275,7 +271,7 @@ fun PromptsScreen(
                                     }
                                     UserPromptLedgerRow(
                                         prompt = prompt,
-                                        isCloze = isClozePrompt("", prompt.body),
+                                        isCloze = isClozePromptBody(prompt.body),
                                         onOpen = { onOpenUserPrompt(prompt.id) },
                                         onEdit = { onEditUserPrompt(prompt.id) },
                                         onDuplicate = { viewModel.duplicate(prompt) },
@@ -321,7 +317,7 @@ fun PromptsScreen(
                                     }
                                     ReadyPromptLedgerRow(
                                         template = template,
-                                        isCloze = isClozePrompt(template.id, template.body),
+                                        isCloze = template.isCloze,
                                         onOpen = { onSelectPrompt(template.id) },
                                         onDuplicate = { viewModel.duplicate(template) },
                                     )
