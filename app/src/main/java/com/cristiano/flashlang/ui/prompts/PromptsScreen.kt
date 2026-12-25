@@ -2,8 +2,8 @@ package com.cristiano.flashlang.ui.prompts
 
 import android.content.ClipData
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,19 +15,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -65,8 +65,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -78,7 +81,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cristiano.flashlang.data.model.UserPrompt
+import com.cristiano.flashlang.ui.components.OnyxHairlineCard
+import com.cristiano.flashlang.ui.components.OnyxHorizontalDivider
+import com.cristiano.flashlang.ui.components.OnyxMicroTag
+import com.cristiano.flashlang.ui.components.OnyxSectionEyebrow
 import com.cristiano.flashlang.ui.theme.ArchivoFontFamily
+import com.cristiano.flashlang.ui.theme.onyxColors
 import com.cristiano.flashlang.data.prompts.FORMAT_BLOCK
 import com.cristiano.flashlang.data.prompts.PromptInputType
 import com.cristiano.flashlang.data.prompts.PromptInputValues
@@ -90,7 +98,12 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+internal fun isClozePrompt(id: String, body: String): Boolean =
+    id.equals("cloze-text-sentences", ignoreCase = true) ||
+        body.contains("\"format\": \"cloze\"", ignoreCase = true) ||
+        body.contains("format: cloze", ignoreCase = true)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PromptsScreen(
     viewModel: UserPromptsViewModel,
@@ -105,41 +118,59 @@ fun PromptsScreen(
     val userPrompts by viewModel.prompts.collectAsStateWithLifecycle()
     var promptIdToDelete by rememberSaveable { mutableStateOf<Long?>(null) }
     val categories = remember { PromptTemplates.all.groupBy { it.category } }
+    val onyx = MaterialTheme.onyxColors
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = onyx.canvas,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Prompts",
-                        style = if (onBack == null) {
-                            MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = ArchivoFontFamily,
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = (-0.5).sp,
-                            )
-                        } else {
-                            MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 21.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        },
-                    )
-                },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar")
-                        }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(
+                        start = if (onBack != null) 8.dp else 20.dp,
+                        end = 20.dp,
+                        top = 12.dp,
+                        bottom = 10.dp,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onBack != null) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Voltar",
+                            tint = MaterialTheme.colorScheme.onBackground,
+                        )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.background,
-                ),
-            )
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    text = "Prompts",
+                    style = if (onBack == null) {
+                        MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = ArchivoFontFamily,
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.5).sp,
+                        )
+                    } else {
+                        MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = ArchivoFontFamily,
+                            fontSize = 26.sp,
+                            lineHeight = 30.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.4).sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        )
+                    },
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -160,7 +191,7 @@ fun PromptsScreen(
                         ),
                     )
                 },
-                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp, pressedElevation = 10.dp),
+                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp, pressedElevation = 8.dp),
             )
         },
     ) { padding ->
@@ -172,89 +203,151 @@ fun PromptsScreen(
             Modifier.fillMaxSize()
         }
 
-        LazyColumn(
-            modifier = listModifier.padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 195.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
         ) {
-            // Seção: Meus prompts
-            item(key = "my-prompts-header") {
-                Text(
-                    text = "Meus prompts",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
-                )
-            }
-
-            if (userPrompts.isEmpty()) {
-                item(key = "my-prompts-empty") {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 26.dp),
-                            contentAlignment = Alignment.Center,
+            LazyColumn(
+                modifier = listModifier,
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 195.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Seção: Meus prompts
+                item(key = "my-prompts-section") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Você ainda não criou prompts",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
+                                text = "Meus prompts",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = MaterialTheme.colorScheme.onBackground,
                             )
+                            if (userPrompts.isNotEmpty()) {
+                                Text(
+                                    text = userPrompts.size.toString(),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        if (userPrompts.isEmpty()) {
+                            OnyxHairlineCard(
+                                shape = RoundedCornerShape(14.dp),
+                                containerColor = onyx.canvas,
+                                borderColor = onyx.subtleRule,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "Você ainda não criou prompts",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                        } else {
+                            OnyxHairlineCard(
+                                shape = RoundedCornerShape(16.dp),
+                                containerColor = onyx.canvas,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                userPrompts.forEachIndexed { index, prompt ->
+                                    if (index > 0) {
+                                        OnyxHorizontalDivider(color = onyx.subtleRule)
+                                    }
+                                    UserPromptLedgerRow(
+                                        prompt = prompt,
+                                        isCloze = isClozePrompt("", prompt.body),
+                                        onOpen = { onOpenUserPrompt(prompt.id) },
+                                        onEdit = { onEditUserPrompt(prompt.id) },
+                                        onDuplicate = { viewModel.duplicate(prompt) },
+                                        onDelete = { promptIdToDelete = prompt.id },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            } else {
-                items(userPrompts, key = { "user-${it.id}" }) { prompt ->
-                    UserPromptCard(
-                        prompt = prompt,
-                        onOpen = { onOpenUserPrompt(prompt.id) },
-                        onEdit = { onEditUserPrompt(prompt.id) },
-                        onDuplicate = { viewModel.duplicate(prompt) },
-                        onDelete = { promptIdToDelete = prompt.id },
-                    )
-                }
-            }
 
-            // Seção: Prompts prontos
-            item(key = "ready-prompts-header") {
-                Text(
-                    text = "Prompts prontos",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
-                )
-            }
-
-            categories.forEach { (category, templates) ->
-                item(key = "category-$category") {
+                // Seção: Prompts prontos (Grouped Hairline Ledger)
+                item(key = "ready-prompts-header") {
                     Text(
-                        text = category.uppercase(),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                        text = "Prompts prontos",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
                         ),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
-                items(templates, key = { it.id }) { template ->
-                    ReadyPromptCard(
-                        template = template,
-                        onOpen = { onSelectPrompt(template.id) },
-                        onDuplicate = { viewModel.duplicate(template) },
-                    )
+
+                categories.forEach { (category, templates) ->
+                    item(key = "group-$category") {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        ) {
+                            OnyxSectionEyebrow(
+                                title = category,
+                                trailingText = templates.size.toString(),
+                            )
+                            OnyxHairlineCard(
+                                shape = RoundedCornerShape(16.dp),
+                                containerColor = onyx.canvas,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                templates.forEachIndexed { index, template ->
+                                    if (index > 0) {
+                                        OnyxHorizontalDivider(color = onyx.subtleRule)
+                                    }
+                                    ReadyPromptLedgerRow(
+                                        template = template,
+                                        isCloze = isClozePrompt(template.id, template.body),
+                                        onOpen = { onSelectPrompt(template.id) },
+                                        onDuplicate = { viewModel.duplicate(template) },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
+            }
+
+            if (!isGlassmorphismEnabled) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(110.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    onyx.canvas.copy(alpha = 0.78f),
+                                    onyx.canvas,
+                                ),
+                            ),
+                        ),
+                )
             }
         }
     }
@@ -285,201 +378,187 @@ fun PromptsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun UserPromptCard(
+private fun UserPromptLedgerRow(
     prompt: UserPrompt,
+    isCloze: Boolean,
     onOpen: () -> Unit,
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var menuExpanded by remember(prompt.id) { mutableStateOf(false) }
-    val isDark = isSystemInDarkTheme()
 
-    Surface(
-        onClick = onOpen,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = if (menuExpanded) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.55f))
-        },
-        modifier = Modifier.fillMaxWidth(),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .heightIn(min = 56.dp)
+            .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                modifier = Modifier.size(44.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.AutoAwesome,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = prompt.title,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
+                        lineHeight = 20.sp,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                if (prompt.description.isNotBlank()) {
-                    Text(
-                        text = prompt.description,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                if (isCloze) {
+                    OnyxMicroTag(text = "CLOZE")
                 }
             }
-
-            Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = "Mais opções",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                    modifier = Modifier.width(200.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shadowElevation = 8.dp,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Editar", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)) },
-                        leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        onClick = { menuExpanded = false; onEdit() },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Duplicar", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)) },
-                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        onClick = { menuExpanded = false; onDuplicate() },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Excluir", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.error) },
-                        leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
-                        onClick = { menuExpanded = false; onDelete() },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReadyPromptCard(
-    template: PromptTemplate,
-    onOpen: () -> Unit,
-    onDuplicate: () -> Unit,
-) {
-    var menuExpanded by remember(template.id) { mutableStateOf(false) }
-    val isDark = isSystemInDarkTheme()
-
-    Surface(
-        onClick = onOpen,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = if (menuExpanded) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.55f))
-        },
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                modifier = Modifier.size(44.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.AutoAwesome,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
+            if (prompt.description.isNotBlank()) {
                 Text(
-                    text = template.title,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
+                    text = prompt.description,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp,
                     ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = template.description,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
 
-            Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = "Mais opções",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        Box {
+            IconButton(
+                onClick = { menuExpanded = true },
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.MoreVert,
+                    contentDescription = "Mais opções",
+                    tint = if (menuExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+                modifier = Modifier.width(200.dp),
+                shape = RoundedCornerShape(14.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 8.dp,
+                border = BorderStroke(1.dp, MaterialTheme.onyxColors.hairlineBorder),
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Editar", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)) },
+                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = { menuExpanded = false; onEdit() },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                )
+                DropdownMenuItem(
+                    text = { Text("Duplicar", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)) },
+                    leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = { menuExpanded = false; onDuplicate() },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                )
+                DropdownMenuItem(
+                    text = { Text("Excluir", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                    onClick = { menuExpanded = false; onDelete() },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReadyPromptLedgerRow(
+    template: PromptTemplate,
+    isCloze: Boolean,
+    onOpen: () -> Unit,
+    onDuplicate: () -> Unit,
+) {
+    var menuExpanded by remember(template.id) { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .heightIn(min = 56.dp)
+            .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = template.title,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 20.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (isCloze) {
+                    OnyxMicroTag(text = "CLOZE")
                 }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                    modifier = Modifier.width(230.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shadowElevation = 8.dp,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Duplicar como meu prompt", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)) },
-                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        onClick = { menuExpanded = false; onDuplicate() },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    )
-                }
+            }
+            Text(
+                text = template.description,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Box {
+            IconButton(
+                onClick = { menuExpanded = true },
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.MoreVert,
+                    contentDescription = "Mais opções",
+                    tint = if (menuExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+                modifier = Modifier.width(230.dp),
+                shape = RoundedCornerShape(14.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 8.dp,
+                border = BorderStroke(1.dp, MaterialTheme.onyxColors.hairlineBorder),
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Duplicar como meu prompt", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)) },
+                    leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = { menuExpanded = false; onDuplicate() },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                )
             }
         }
     }

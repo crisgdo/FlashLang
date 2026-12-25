@@ -2,45 +2,49 @@ package com.cristiano.flashlang.ui.backup
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudQueue
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.HistoryEdu
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -48,8 +52,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,30 +62,42 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cristiano.flashlang.data.backup.BackupCounts
 import com.cristiano.flashlang.data.backup.BackupExport
-import com.cristiano.flashlang.ui.theme.ArchivoFontFamily
 import com.cristiano.flashlang.data.backup.BackupScope
 import com.cristiano.flashlang.data.backup.RestoreConflictChoice
 import com.cristiano.flashlang.data.exporter.createJsonShareChooser
 import com.cristiano.flashlang.data.exporter.writeShareableExport
+import com.cristiano.flashlang.ui.components.OnyxHairlineCard
+import com.cristiano.flashlang.ui.components.OnyxHairlinePillButton
+import com.cristiano.flashlang.ui.components.OnyxHorizontalDivider
+import com.cristiano.flashlang.ui.components.OnyxMicroTag
+import com.cristiano.flashlang.ui.components.OnyxPrimaryPillButton
+import com.cristiano.flashlang.ui.components.OnyxSectionEyebrow
+import com.cristiano.flashlang.ui.components.OnyxVerticalDivider
+import com.cristiano.flashlang.ui.theme.ArchivoFontFamily
+import com.cristiano.flashlang.ui.theme.onyxColors
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackupScreen(
     viewModel: BackupViewModel,
@@ -99,6 +113,8 @@ fun BackupScreen(
     var showExportActions by rememberSaveable { mutableStateOf(false) }
     var confirmReplace by rememberSaveable { mutableStateOf(false) }
     var fileJson by remember { mutableStateOf<String?>(null) }
+    val onyx = MaterialTheme.onyxColors
+    val isLocalPrimary = isLocalExportPrimaryCta(state.googleDriveState)
 
     val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val content = fileJson
@@ -141,46 +157,59 @@ fun BackupScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = onyx.canvas,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Backup",
-                        style = if (onBack == null) {
-                            MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = ArchivoFontFamily,
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = (-0.5).sp,
-                            )
-                        } else {
-                            MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 21.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        },
-                    )
-                },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar")
-                        }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(
+                        start = if (onBack != null) 8.dp else 20.dp,
+                        end = 20.dp,
+                        top = 12.dp,
+                        bottom = 10.dp,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onBack != null) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Voltar",
+                            tint = MaterialTheme.colorScheme.onBackground,
+                        )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.background,
-                ),
-            )
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    text = "Backup",
+                    style = if (onBack == null) {
+                        MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = ArchivoFontFamily,
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.5).sp,
+                        )
+                    } else {
+                        MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = ArchivoFontFamily,
+                            fontSize = 26.sp,
+                            lineHeight = 30.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.4).sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        )
+                    },
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         },
     ) { padding ->
-        val isDark = isSystemInDarkTheme()
-        val heroBgColor = if (isDark) Color(0xFF242327) else MaterialTheme.colorScheme.surfaceContainerLowest
-        val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.55f)
-
         val listModifier = if (isGlassmorphismEnabled && hazeState != null) {
             Modifier
                 .fillMaxSize()
@@ -189,330 +218,79 @@ fun BackupScreen(
             Modifier.fillMaxSize()
         }
 
-        LazyColumn(
-            modifier = listModifier.padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 190.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
         ) {
-            // 1. Card Hero de Resumo
-            item {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = heroBgColor,
-                    border = BorderStroke(1.dp, borderColor),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Text(
-                            text = "DADOS ARMAZENADOS",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.2.sp,
-                            ),
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+            LazyColumn(
+                modifier = listModifier,
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 140.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                // 1. Dados armazenados (faixa compacta de linha única)
+                item(key = "stored-data") {
+                    StoredDataStrip(counts = state.counts)
+                }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                // 2. Google Drive (preparado para feat/google-drive-backup, sem dados fictícios)
+                item(key = "google-drive") {
+                    GoogleDriveBackupCard(
+                        driveState = state.googleDriveState,
+                        onConnect = {},
+                        onDisconnect = {},
+                        onBackupNow = {},
+                        onRestoreFromDrive = {},
+                    )
+                }
+
+                // 3. Backup local (JSON)
+                item(key = "local-backup") {
+                    LocalBackupCard(
+                        includeProgress = includeProgress,
+                        onToggleIncludeProgress = { includeProgress = it },
+                        isPrimaryCta = isLocalPrimary,
+                        enabled = !state.isLoading && !state.isRestoring,
+                        restoreEnabled = !state.isRestoring,
+                        onExportAll = { viewModel.export(BackupScope.ALL, includeProgress) },
+                        onExportDecks = { viewModel.export(BackupScope.DECKS, includeProgress) },
+                        onExportPrompts = { viewModel.export(BackupScope.PROMPTS, includeProgress = false) },
+                        onRestoreFromFile = {
+                            openDocument.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
+                        },
+                    )
+                }
+
+                if (state.isLoading || state.isRestoring) {
+                    item(key = "loading") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    text = "${state.counts.deckCount}",
-                                    style = MaterialTheme.typography.headlineMedium.copy(
-                                        fontSize = 24.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = "baralhos",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(32.dp)
-                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.55f))
-                            )
-
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    text = "${state.counts.cardCount}",
-                                    style = MaterialTheme.typography.headlineMedium.copy(
-                                        fontSize = 24.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = "cards",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(32.dp)
-                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.55f))
-                            )
-
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    text = "${state.counts.promptCount}",
-                                    style = MaterialTheme.typography.headlineMedium.copy(
-                                        fontSize = 24.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = "prompts",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
             }
 
-            // 2. Seção Exportação
-            item {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = "EXPORTAÇÃO",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp,
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, borderColor),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            // Linha do Switch SRS
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { includeProgress = !includeProgress },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                                    modifier = Modifier.size(38.dp),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.HistoryEdu,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                }
-
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(horizontal = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = "Incluir progresso de estudo",
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = "Salva os intervalos de revisão do algoritmo SRS",
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Normal,
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-
-                                Switch(
-                                    checked = includeProgress,
-                                    onCheckedChange = { includeProgress = it },
-                                )
-                            }
-
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                            )
-
-                            // Botão Principal Exportar tudo
-                            Button(
-                                onClick = { viewModel.export(BackupScope.ALL, includeProgress) },
-                                enabled = !state.isLoading && !state.isRestoring,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp),
-                                shape = RoundedCornerShape(999.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+            if (!isGlassmorphismEnabled) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(100.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    onyx.canvas.copy(alpha = 0.78f),
+                                    onyx.canvas,
                                 ),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.FileUpload,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "Exportar tudo (JSON)",
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    ),
-                                )
-                            }
-
-                            // Ações Secundárias
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                OutlinedButton(
-                                    onClick = { viewModel.export(BackupScope.DECKS, includeProgress) },
-                                    enabled = !state.isLoading && !state.isRestoring,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(42.dp),
-                                    shape = RoundedCornerShape(999.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.onSurface,
-                                    ),
-                                ) {
-                                    Text(
-                                        text = "Só baralhos",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                    )
-                                }
-
-                                OutlinedButton(
-                                    onClick = { viewModel.export(BackupScope.PROMPTS, includeProgress = false) },
-                                    enabled = !state.isLoading && !state.isRestoring,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(42.dp),
-                                    shape = RoundedCornerShape(999.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.onSurface,
-                                    ),
-                                ) {
-                                    Text(
-                                        text = "Só prompts",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 3. Seção Restauração
-            item {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = "RESTAURAÇÃO",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp,
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-
-                    FilledTonalButton(
-                        onClick = { openDocument.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
-                        enabled = !state.isRestoring,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                        ),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.FileDownload,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Restaurar de arquivo JSON",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
                             ),
-                        )
-                    }
-                }
-            }
-
-            if (state.isLoading || state.isRestoring) {
-                item {
-                    Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
+                        ),
+                )
             }
         }
     }
@@ -597,6 +375,421 @@ fun BackupScreen(
 }
 
 @Composable
+private fun StoredDataStrip(counts: BackupCounts) {
+    val onyx = MaterialTheme.onyxColors
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OnyxSectionEyebrow(title = "DADOS ARMAZENADOS")
+        OnyxHairlineCard(
+            shape = RoundedCornerShape(14.dp),
+            containerColor = onyx.canvas,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StoredDataMetricCell(
+                    value = counts.deckCount,
+                    label = "baralhos",
+                    modifier = Modifier.weight(1f),
+                )
+                OnyxVerticalDivider(color = onyx.hairlineBorder)
+                StoredDataMetricCell(
+                    value = counts.cardCount,
+                    label = "cards",
+                    modifier = Modifier.weight(1f),
+                )
+                OnyxVerticalDivider(color = onyx.hairlineBorder)
+                StoredDataMetricCell(
+                    value = counts.promptCount,
+                    label = "prompts",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StoredDataMetricCell(
+    value: Int,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    FlowRow(
+        modifier = modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        itemVerticalAlignment = Alignment.Bottom,
+    ) {
+        Text(
+            text = value.toString(),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = ArchivoFontFamily,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GoogleDriveBackupCard(
+    driveState: GoogleDriveBackupState,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
+    onBackupNow: () -> Unit,
+    onRestoreFromDrive: () -> Unit,
+) {
+    val onyx = MaterialTheme.onyxColors
+    val isConnected = driveState is GoogleDriveBackupState.Connected
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OnyxSectionEyebrow(title = "GOOGLE DRIVE")
+        OnyxHairlineCard(
+            shape = RoundedCornerShape(14.dp),
+            containerColor = onyx.canvas,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+            ) {
+                if (isConnected) {
+                    Box(
+                        modifier = Modifier
+                            .width(2.5.dp)
+                            .fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // Cabeçalho da conta (sem dados fictícios em ComingSoon/Disconnected)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (isConnected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary),
+                                )
+                            }
+                            Icon(
+                                imageVector = if (isConnected) Icons.Outlined.CloudDone else Icons.Outlined.CloudQueue,
+                                contentDescription = null,
+                                tint = if (isConnected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = when (driveState) {
+                                    GoogleDriveBackupState.ComingSoon -> "Google Drive"
+                                    GoogleDriveBackupState.Disconnected -> "Conta não conectada"
+                                    is GoogleDriveBackupState.Connected -> driveState.accountEmail
+                                },
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (driveState is GoogleDriveBackupState.ComingSoon) {
+                                OnyxMicroTag(text = "EM BREVE")
+                            }
+                        }
+
+                        when (driveState) {
+                            GoogleDriveBackupState.ComingSoon -> Unit
+                            GoogleDriveBackupState.Disconnected -> {
+                                TextButton(
+                                    onClick = onConnect,
+                                    shape = RoundedCornerShape(999.dp),
+                                ) {
+                                    Text(
+                                        text = "Conectar",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            is GoogleDriveBackupState.Connected -> {
+                                TextButton(
+                                    onClick = onDisconnect,
+                                    shape = RoundedCornerShape(999.dp),
+                                ) {
+                                    Text(
+                                        text = "Desconectar",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    OnyxHorizontalDivider(color = onyx.subtleRule)
+
+                    // Caminho da pasta e status honesto
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Folder,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = driveState.folderPath,
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "·",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = when (driveState) {
+                                GoogleDriveBackupState.ComingSoon -> "Em breve"
+                                GoogleDriveBackupState.Disconnected -> "Desconectado"
+                                is GoogleDriveBackupState.Connected -> {
+                                    val label = driveState.lastBackupLabel ?: "nunca"
+                                    "Último backup: $label"
+                                }
+                            },
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.sp,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    // Área de ações preparada para os 3 estados
+                    when (driveState) {
+                        is GoogleDriveBackupState.Connected -> {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                maxItemsInEachRow = 2,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OnyxPrimaryPillButton(
+                                    text = "Fazer backup agora",
+                                    onClick = onBackupNow,
+                                    enabled = !driveState.isSyncing,
+                                    icon = Icons.Outlined.CloudUpload,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OnyxHairlinePillButton(
+                                    text = "Restaurar do Drive",
+                                    onClick = onRestoreFromDrive,
+                                    enabled = !driveState.isSyncing,
+                                    icon = Icons.Outlined.CloudDownload,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+
+                        GoogleDriveBackupState.ComingSoon -> {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                maxItemsInEachRow = 2,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OnyxHairlinePillButton(
+                                    text = "Fazer backup agora",
+                                    onClick = {},
+                                    enabled = false,
+                                    icon = Icons.Outlined.CloudUpload,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OnyxHairlinePillButton(
+                                    text = "Restaurar do Drive",
+                                    onClick = {},
+                                    enabled = false,
+                                    icon = Icons.Outlined.CloudDownload,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+
+                        GoogleDriveBackupState.Disconnected -> {
+                            OnyxHairlinePillButton(
+                                text = "Conectar Google Drive",
+                                onClick = onConnect,
+                                enabled = false,
+                                icon = Icons.Outlined.CloudUpload,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LocalBackupCard(
+    includeProgress: Boolean,
+    onToggleIncludeProgress: (Boolean) -> Unit,
+    isPrimaryCta: Boolean,
+    enabled: Boolean,
+    restoreEnabled: Boolean,
+    onExportAll: () -> Unit,
+    onExportDecks: () -> Unit,
+    onExportPrompts: () -> Unit,
+    onRestoreFromFile: () -> Unit,
+) {
+    val onyx = MaterialTheme.onyxColors
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OnyxSectionEyebrow(title = "BACKUP LOCAL")
+        OnyxHairlineCard(
+            shape = RoundedCornerShape(14.dp),
+            containerColor = onyx.canvas,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Linha do Switch SRS (sem quadrado cinza no ícone)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onToggleIncludeProgress(!includeProgress) }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.HistoryEdu,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = "Incluir progresso de estudo",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Salva os intervalos de revisão do algoritmo SRS",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = includeProgress,
+                        onCheckedChange = onToggleIncludeProgress,
+                    )
+                }
+
+                OnyxHorizontalDivider(color = onyx.subtleRule)
+
+                // Ações locais (regra de CTA único #FF7A00)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (isPrimaryCta) {
+                        OnyxPrimaryPillButton(
+                            text = "Exportar tudo (JSON)",
+                            onClick = onExportAll,
+                            enabled = enabled,
+                            icon = Icons.Outlined.FileUpload,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        OnyxHairlinePillButton(
+                            text = "Exportar tudo (JSON)",
+                            onClick = onExportAll,
+                            enabled = enabled,
+                            icon = Icons.Outlined.FileUpload,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        maxItemsInEachRow = 2,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OnyxHairlinePillButton(
+                            text = "Só baralhos",
+                            onClick = onExportDecks,
+                            enabled = enabled,
+                            icon = Icons.Outlined.Style,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OnyxHairlinePillButton(
+                            text = "Só prompts",
+                            onClick = onExportPrompts,
+                            enabled = enabled,
+                            icon = Icons.Outlined.AutoAwesome,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    OnyxHairlinePillButton(
+                        text = "Restaurar de arquivo JSON",
+                        onClick = onRestoreFromFile,
+                        enabled = restoreEnabled,
+                        icon = Icons.Outlined.FileDownload,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ExportReadyDialog(
     export: BackupExport,
     onSave: () -> Unit,
@@ -653,7 +846,9 @@ private fun ExportReadyDialog(
                     }
 
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Button(

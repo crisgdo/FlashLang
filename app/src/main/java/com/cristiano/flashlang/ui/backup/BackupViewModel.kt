@@ -15,8 +15,32 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+sealed interface GoogleDriveBackupState {
+    val folderPath: String
+        get() = DEFAULT_DRIVE_FOLDER_PATH
+
+    data object ComingSoon : GoogleDriveBackupState
+
+    data object Disconnected : GoogleDriveBackupState
+
+    data class Connected(
+        val accountEmail: String,
+        val lastBackupLabel: String?,
+        val isSyncing: Boolean = false,
+        override val folderPath: String = DEFAULT_DRIVE_FOLDER_PATH,
+    ) : GoogleDriveBackupState
+
+    companion object {
+        const val DEFAULT_DRIVE_FOLDER_PATH = "Meu Drive / FlashLang"
+    }
+}
+
+internal fun isLocalExportPrimaryCta(driveState: GoogleDriveBackupState): Boolean =
+    driveState !is GoogleDriveBackupState.Connected
+
 data class BackupUiState(
     val counts: BackupCounts = BackupCounts(0, 0, 0),
+    val googleDriveState: GoogleDriveBackupState = GoogleDriveBackupState.ComingSoon,
     val isLoading: Boolean = true,
     val isRestoring: Boolean = false,
     val export: BackupExport? = null,
