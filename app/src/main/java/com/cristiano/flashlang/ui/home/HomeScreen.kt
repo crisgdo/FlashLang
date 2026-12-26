@@ -87,7 +87,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cristiano.flashlang.BuildConfig
 import com.cristiano.flashlang.data.model.DeckListItem
+import com.cristiano.flashlang.ui.update.AppUpdateUiState
 import com.cristiano.flashlang.ui.components.OnyxBottomSheet
 import com.cristiano.flashlang.ui.components.OnyxConfirmDialog
 import com.cristiano.flashlang.ui.components.OnyxDialog
@@ -121,6 +123,10 @@ fun HomeScreen(
     hazeState: HazeState? = null,
     isGlassmorphismEnabled: Boolean = false,
     onToggleGlassmorphism: ((Boolean) -> Unit)? = null,
+    updateState: AppUpdateUiState = AppUpdateUiState(),
+    onToggleAutoUpdateCheck: ((Boolean) -> Unit)? = null,
+    onCheckForUpdates: (() -> Unit)? = null,
+    onClearUpdateFeedback: (() -> Unit)? = null,
 ) {
     val decks by viewModel.decks.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
@@ -547,7 +553,17 @@ fun HomeScreen(
         SettingsDialog(
             isGlassmorphismEnabled = isGlassmorphismEnabled,
             onToggleGlassmorphism = onToggleGlassmorphism,
-            onDismiss = { showSettingsDialog = false },
+            onDismiss = {
+                showSettingsDialog = false
+                onClearUpdateFeedback?.invoke()
+            },
+            currentVersion = updateState.currentVersion.ifBlank { BuildConfig.VERSION_NAME },
+            autoUpdateCheckEnabled = updateState.autoCheckEnabled,
+            onToggleAutoUpdateCheck = onToggleAutoUpdateCheck,
+            isCheckingForUpdates = updateState.isCheckingManually,
+            updateCheckFeedback = updateState.manualCheckFeedback,
+            isUpdateCheckError = updateState.isManualCheckError,
+            onCheckForUpdates = onCheckForUpdates,
         )
     }
 }

@@ -1,5 +1,7 @@
 package com.cristiano.flashlang.ui.navigation
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -54,6 +60,11 @@ import com.cristiano.flashlang.data.prompts.toPromptTemplate
 import com.cristiano.flashlang.data.repository.DeckRepository
 import com.cristiano.flashlang.data.repository.UserPromptRepository
 import com.cristiano.flashlang.data.stats.StudyStatsTracker
+import com.cristiano.flashlang.data.update.ApkUpdateManager
+import com.cristiano.flashlang.data.update.GitHubUpdateClient
+import com.cristiano.flashlang.data.update.SharedPreferencesUpdatePreferencesStore
+import com.cristiano.flashlang.data.update.UpdatePreferences
+import com.cristiano.flashlang.data.update.UpdateWorkScheduler
 import com.cristiano.flashlang.ui.backup.BackupScreen
 import com.cristiano.flashlang.ui.backup.BackupViewModel
 import com.cristiano.flashlang.ui.components.FloatingBottomDock
@@ -78,6 +89,8 @@ import com.cristiano.flashlang.ui.stats.StatsScreen
 import com.cristiano.flashlang.ui.stats.StatsViewModel
 import com.cristiano.flashlang.ui.study.StudyScreen
 import com.cristiano.flashlang.ui.study.StudyViewModel
+import com.cristiano.flashlang.ui.update.AppUpdateViewModel
+import com.cristiano.flashlang.ui.update.UpdateAvailableDialog
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -104,6 +117,11 @@ fun FlashLangNavHost(
     userPromptRepository: UserPromptRepository,
     database: AppDatabase,
     appSettingsPreferences: AppSettingsPreferences? = null,
+    updatePreferences: UpdatePreferences? = null,
+    gitHubUpdateClient: GitHubUpdateClient? = null,
+    apkUpdateManager: ApkUpdateManager? = null,
+    openUpdateDialogFromNotification: Boolean = false,
+    onConsumeOpenUpdateDialog: () -> Unit = {},
     navController: NavHostController = rememberNavController(),
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -115,6 +133,66 @@ fun FlashLangNavHost(
     val settingsPrefs = remember(appSettingsPreferences, context) {
         appSettingsPreferences ?: AppSettingsPreferences(context)
     }
+    val resolvedUpdatePrefs = remember(updatePreferences, context) {
+        updatePreferences ?: UpdatePreferences(SharedPreferencesUpdatePreferencesStore(context))
+    }
+    val resolvedUpdateClient = remember(gitHubUpdateClient, resolvedUpdatePrefs) {
+        gitHubUpdateClient ?: GitHubUpdateClient(resolvedUpdatePrefs)
+    }
+    val resolvedApkManager = remember(apkUpdateManager, context, resolvedUpdatePrefs) {
+        apkUpdateManager ?: ApkUpdateManager(context, resolvedUpdatePrefs)
+    }
+    val appUpdateViewModel: AppUpdateViewModel = viewModel(
+        factory = AppUpdateViewModel.Factory(
+            preferences = resolvedUpdatePrefs,
+            updateClient = resolvedUpdateClient,
+            apkUpdateManager = resolvedApkManager,
+            onSyncWorker = { enabled -> UpdateWorkScheduler.sync(context, enabled) },
+            onInstallApk = { apkFile ->
+                runCatching {
+                    context.startActivity(resolvedApkManager.createInstallApkIntent(apkFile))
+                }.onFailure {
+                    Toast.makeText(context, "Não foi possível abrir o instalador do Android.", Toast.LENGTH_LONG).show()
+                }
+            },
+            onOpenUnknownSourcesSettings = {
+                runCatching {
+                    context.startActivity(resolvedApkManager.createUnknownSourcesSettingsIntent())
+                }.onFailure {
+                    Toast.makeText(context, "Não foi possível abrir as configurações de instalação.", Toast.LENGTH_LONG).show()
+                }
+            },
+            onOpenBrowserUrl = { url ->
+                runCatching {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                }.onFailure {
+                    Toast.makeText(context, "Não foi possível abrir o link no navegador.", Toast.LENGTH_LONG).show()
+                }
+            },
+        ),
+    )
+    val updateState by appUpdateViewModel.state.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner, appUpdateViewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                appUpdateViewModel.onAppResumed()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(openUpdateDialogFromNotification) {
+        appUpdateViewModel.onAppForeground(openedFromNotification = openUpdateDialogFromNotification)
+        if (openUpdateDialogFromNotification) {
+            onConsumeOpenUpdateDialog()
+        }
+    }
+
     val isGlassmorphismEnabled by settingsPrefs.isGlassmorphismEnabled.collectAsStateWithLifecycle()
     val hazeState = remember { HazeState() }
     val appSnackbarHostState = remember { SnackbarHostState() }
@@ -160,6 +238,10 @@ fun FlashLangNavHost(
                             settingsPrefs.setGlassmorphismEnabled(enabled)
                         }
                     },
+                    updateState = updateState,
+                    onToggleAutoUpdateCheck = appUpdateViewModel::setAutoCheckEnabled,
+                    onCheckForUpdates = { appUpdateViewModel.checkManually() },
+                    onClearUpdateFeedback = appUpdateViewModel::clearManualFeedback,
                 )
             }
             composable(Routes.STATS) {
@@ -385,6 +467,19 @@ fun FlashLangNavHost(
                     },
                 ),
         )
+
+        updateState.dialogState?.let { dialogState ->
+            UpdateAvailableDialog(
+                state = dialogState,
+                onStartDownload = appUpdateViewModel::startDownloadOrInstall,
+                onCancelDownload = appUpdateViewModel::cancelDownload,
+                onOpenPermissions = appUpdateViewModel::openUnknownSourcesSettings,
+                onInstallNow = appUpdateViewModel::installDownloadedApk,
+                onOpenInGitHub = appUpdateViewModel::openReleaseInBrowser,
+                onIgnoreVersion = appUpdateViewModel::ignoreCurrentUpdate,
+                onDismiss = appUpdateViewModel::dismissDialog,
+            )
+        }
     }
     }
 }
