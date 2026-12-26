@@ -39,13 +39,23 @@ Os recursos de pronúncia utilizam o mecanismo nativo de síntese de voz (TTS) d
 
 ---
 
-## 4. Compartilhamento de dados
+## 4. Verificação de atualizações (GitHub Releases)
+
+De forma opcional, o FlashLang pode consultar periodicamente a API pública do GitHub (`https://api.github.com/repos/crisgdo/FlashLang/releases/latest`) para verificar se há uma nova versão do aplicativo disponível.
+
+- **Nenhum dado pessoal enviado:** a requisição é uma consulta pública anônima contendo apenas cabeçalhos técnicos padrão (`Accept`, `User-Agent: FlashLang-Android` e, quando aplicável, `If-None-Match` com o `ETag` da última resposta). Nenhum baralho, flashcard, e-mail ou identificador do dispositivo é transmitido.
+- **Download direto:** caso você opte por baixar uma atualização, o arquivo `.apk` é obtido diretamente das GitHub Releases oficiais para o cache temporário do aplicativo.
+- **Controle total:** você pode ativar ou desativar a verificação automática a qualquer momento em **Configurações → Verificar atualizações automaticamente**.
+
+---
+
+## 5. Compartilhamento de dados
 
 O FlashLang **não** vende, aluga, compartilha ou envia seus dados para o desenvolvedor ou para terceiros. Os backups na nuvem trafegam diretamente entre o seu dispositivo e a sua própria conta do Google Drive via conexão criptografada (HTTPS).
 
 ---
 
-## 5. Controle, revogação e exclusão de dados
+## 6. Controle, revogação e exclusão de dados
 
 Você tem controle total sobre os seus dados a qualquer momento:
 - **Desconectar no app:** toque em **Desconectar** na tela de Backup para encerrar a sessão e limpar os metadados locais da conta.
@@ -55,7 +65,7 @@ Você tem controle total sobre os seus dados a qualquer momento:
 
 ---
 
-## 6. Contato
+## 7. Contato
 
 Em caso de dúvidas sobre esta Política de Privacidade, entre em contato pelo e-mail **oliveiraj.cristiano@gmail.com** ou abra uma issue no repositório oficial:
 - https://github.com/crisgdo/FlashLang/issues
