@@ -48,6 +48,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,6 +61,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,6 +78,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -133,6 +137,7 @@ import com.cristiano.flashlang.ui.theme.onyxColors
 import com.cristiano.flashlang.ui.theme.spacing
 import com.cristiano.flashlang.BuildConfig
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -160,7 +165,6 @@ fun StudyScreen(
     }
     var studyMode by remember(state.deckId) { mutableStateOf(deckPreferences.getMode(state.deckId)) }
     val isInvertedMode = studyMode == StudyMode.INVERTED
-    var autoplayEnabled by remember(state.deckId) { mutableStateOf(deckPreferences.isAutoplayEnabled(state.deckId)) }
     var wordRevealed by rememberSaveable(state.deckId, currentCard?.id) { mutableStateOf(false) }
     val providedSnackbar = LocalOnyxSnackbarHostState.current
     val snackbarHostState = providedSnackbar ?: remember { SnackbarHostState() }
@@ -188,23 +192,32 @@ fun StudyScreen(
         onDispose { speechController.stop() }
     }
 
+    val autoPlayTriggerKey = currentCard?.let { card ->
+        "${state.deckId}|${card.id}|${state.currentIndex}|${state.isFlipped}|$studyMode"
+    }
+    var lastAutoPlayedKey by rememberSaveable { mutableStateOf<String?>(null) }
+
     LaunchedEffect(
-        state.deckId,
-        currentCard?.id,
-        state.currentIndex,
-        state.isFlipped,
-        studyMode,
-        autoplayEnabled,
+        autoPlayTriggerKey,
+        speechEngineState.autoPlayAudio,
         speechEngineState.isReady,
+        showVoiceDialog,
     ) {
-        if (!speechEngineState.isReady) return@LaunchedEffect
+        if (showVoiceDialog) return@LaunchedEffect
+        if (!speechEngineState.isReady || !speechEngineState.autoPlayAudio) return@LaunchedEffect
+        val key = autoPlayTriggerKey ?: return@LaunchedEffect
+        if (lastAutoPlayedKey == key) return@LaunchedEffect
         val card = currentCard ?: return@LaunchedEffect
-        when {
-            shouldAutoplayOnBack(studyMode, autoplayEnabled, card.format, state.isFlipped) ->
-                speechController.speak(ClozeText.fillFirstGap(card.example, card.term))
-            shouldAutoplayOnFront(studyMode, autoplayEnabled, card.format, state.isFlipped) ->
-                speechController.speak(card.term)
-        }
+        val textToSpeak = resolveAutoPlayText(
+            autoPlayAudio = speechEngineState.autoPlayAudio,
+            studyMode = studyMode,
+            cardFormat = card.format,
+            isFlipped = state.isFlipped,
+            term = card.term,
+            example = card.example,
+        ) ?: return@LaunchedEffect
+        lastAutoPlayedKey = key
+        speechController.speak(textToSpeak)
     }
 
     fun speak(text: String, rate: Float? = null) {
@@ -438,6 +451,15 @@ fun StudyScreen(
             speechState = speechEngineState,
             onSelectVoice = speechController::selectVoice,
             onTestVoice = speechController::testVoice,
+            onSpeechRateChange = speechController::setSpeechRate,
+            onAutoPlayChange = { enabled ->
+                if (enabled) {
+                    lastAutoPlayedKey = autoPlayTriggerKey
+                } else {
+                    speechController.stop()
+                }
+                speechController.setAutoPlayAudio(enabled)
+            },
             onOpenAndroidSettings = {
                 context.startActivity(Intent("com.android.settings.TTS_SETTINGS"))
             },
@@ -723,12 +745,18 @@ private fun VoiceBottomSheet(
     speechState: SpeechEngineState,
     onSelectVoice: (Voice) -> Unit,
     onTestVoice: (Voice) -> Unit,
+    onSpeechRateChange: (Float) -> Unit,
+    onAutoPlayChange: (Boolean) -> Unit,
     onOpenAndroidSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val onyx = MaterialTheme.onyxColors
     val selectedVoiceIndex = speechState.voices.indexOfFirst { it.name == speechState.selectedVoiceName }
     var showAllVoices by rememberSaveable { mutableStateOf(selectedVoiceIndex >= 8) }
+    var sliderRate by remember { mutableFloatStateOf(snapSpeechRate(speechState.speechRate)) }
+    LaunchedEffect(speechState.speechRate) {
+        sliderRate = snapSpeechRate(speechState.speechRate)
+    }
 
     OnyxBottomSheet(
         title = "Voz e pronúncia",
@@ -740,135 +768,223 @@ private fun VoiceBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+                .verticalScroll(rememberScrollState()),
         ) {
-            if (speechState.voices.isEmpty()) {
-                OnyxHairlineCard(
-                    shape = RoundedCornerShape(14.dp),
-                    containerColor = onyx.canvas,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            text = "Nenhuma voz disponível para este idioma.",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                        OnyxHairlinePillButton(
-                            text = "Configurações de voz do Android",
-                            onClick = onOpenAndroidSettings,
-                        )
-                    }
-                }
-            } else {
-                val displayedVoices = if (showAllVoices || speechState.voices.size <= 8) {
-                    speechState.voices
-                } else {
-                    speechState.voices.take(8)
-                }
-                val remainingCount = speechState.voices.size - displayedVoices.size
-
-                val indexedDisplayedVoices = displayedVoices.mapIndexed { index, voice -> index to voice }
-                val offlineVoices = indexedDisplayedVoices.filter { (_, voice) -> !voice.isNetworkConnectionRequired }
-                val onlineVoices = indexedDisplayedVoices.filter { (_, voice) -> voice.isNetworkConnectionRequired }
-                val voiceSections = buildList {
-                    if (offlineVoices.isNotEmpty()) add("VOZES OFFLINE" to offlineVoices)
-                    if (onlineVoices.isNotEmpty()) add("VOZES ONLINE" to onlineVoices)
-                }
-
-                voiceSections.forEach { (sectionTitle, sectionVoices) ->
-                    Column(
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                if (speechState.voices.isEmpty()) {
+                    OnyxHairlineCard(
+                        shape = RoundedCornerShape(14.dp),
+                        containerColor = onyx.canvas,
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        OnyxSectionEyebrow(
-                            title = sectionTitle,
-                            trailingText = sectionVoices.size.toString(),
-                        )
-                        OnyxHairlineCard(
-                            shape = RoundedCornerShape(14.dp),
-                            containerColor = onyx.canvas,
-                            modifier = Modifier.fillMaxWidth(),
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            sectionVoices.forEachIndexed { positionInSection, (globalIndex, voice) ->
-                                val isSelected = voice.name == speechState.selectedVoiceName
-                                val voiceTitle = formatVoiceDisplayTitle(voice.locale.toLanguageTag(), globalIndex)
-                                val voiceSubtitle = formatVoiceTechnicalSubtitle(voice.name, voice.quality)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onSelectVoice(voice) }
-                                        .heightIn(min = 58.dp)
-                                        .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    OnyxRadioIndicator(selected = isSelected)
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                            Text(
+                                text = "Nenhuma voz disponível para este idioma.",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                            OnyxHairlinePillButton(
+                                text = "Configurações de voz do Android",
+                                onClick = onOpenAndroidSettings,
+                            )
+                        }
+                    }
+                } else {
+                    val displayedVoices = if (showAllVoices || speechState.voices.size <= 8) {
+                        speechState.voices
+                    } else {
+                        speechState.voices.take(8)
+                    }
+                    val remainingCount = speechState.voices.size - displayedVoices.size
+
+                    val indexedDisplayedVoices = displayedVoices.mapIndexed { index, voice -> index to voice }
+                    val offlineVoices = indexedDisplayedVoices.filter { (_, voice) -> !voice.isNetworkConnectionRequired }
+                    val onlineVoices = indexedDisplayedVoices.filter { (_, voice) -> voice.isNetworkConnectionRequired }
+                    val voiceSections = buildList {
+                        if (offlineVoices.isNotEmpty()) add("VOZES OFFLINE" to offlineVoices)
+                        if (onlineVoices.isNotEmpty()) add("VOZES ONLINE" to onlineVoices)
+                    }
+
+                    voiceSections.forEach { (sectionTitle, sectionVoices) ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OnyxSectionEyebrow(
+                                title = sectionTitle,
+                                trailingText = sectionVoices.size.toString(),
+                            )
+                            OnyxHairlineCard(
+                                shape = RoundedCornerShape(14.dp),
+                                containerColor = onyx.canvas,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                sectionVoices.forEachIndexed { positionInSection, (globalIndex, voice) ->
+                                    val isSelected = voice.name == speechState.selectedVoiceName
+                                    val voiceTitle = formatVoiceDisplayTitle(voice.locale.toLanguageTag(), globalIndex)
+                                    val voiceSubtitle = formatVoiceTechnicalSubtitle(voice.name, voice.quality)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onSelectVoice(voice) }
+                                            .heightIn(min = 58.dp)
+                                            .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
-                                        Text(
-                                            text = voiceTitle,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontSize = 14.sp,
-                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            text = voiceSubtitle,
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontSize = 12.sp,
-                                                fontFeatureSettings = "tnum",
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                        OnyxRadioIndicator(selected = isSelected)
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
+                                            Text(
+                                                text = voiceTitle,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontSize = 14.sp,
+                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = voiceSubtitle,
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontSize = 12.sp,
+                                                    fontFeatureSettings = "tnum",
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { onTestVoice(voice) },
+                                            modifier = Modifier.size(48.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
+                                                contentDescription = "Testar voz",
+                                                tint = if (isSelected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
                                     }
-                                    IconButton(
-                                        onClick = { onTestVoice(voice) },
-                                        modifier = Modifier.size(48.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
-                                            contentDescription = "Testar voz",
-                                            tint = if (isSelected) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            modifier = Modifier.size(20.dp),
-                                        )
+                                    if (positionInSection < sectionVoices.lastIndex) {
+                                        OnyxHorizontalDivider(color = onyx.subtleRule)
                                     }
-                                }
-                                if (positionInSection < sectionVoices.lastIndex) {
-                                    OnyxHorizontalDivider(color = onyx.subtleRule)
                                 }
                             }
                         }
                     }
-                }
 
-                if (remainingCount > 0) {
-                    OnyxHairlinePillButton(
-                        text = "+ $remainingCount vozes",
-                        onClick = { showAllVoices = true },
-                        modifier = Modifier.fillMaxWidth(),
+                    if (remainingCount > 0) {
+                        OnyxHairlinePillButton(
+                            text = "+ $remainingCount vozes",
+                            onClick = { showAllVoices = true },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+
+            OnyxDialogDivider()
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Velocidade da fala",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = formatSpeechRate(sliderRate),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
+                Spacer(Modifier.height(6.dp))
+                Slider(
+                    value = sliderRate,
+                    onValueChange = { sliderRate = snapSpeechRate(it) },
+                    onValueChangeFinished = { onSpeechRateChange(sliderRate) },
+                    valueRange = SPEECH_RATE_MIN..SPEECH_RATE_MAX,
+                    steps = SPEECH_RATE_SLIDER_STEPS,
+                    colors = SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.primary,
+                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                        inactiveTrackColor = onyx.hairlineBorder,
+                        activeTickColor = Color.Transparent,
+                        inactiveTickColor = Color.Transparent,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SpeechRateAnchorLabels(
+                    currentRate = sliderRate,
+                    onSelectAnchor = { anchor ->
+                        val snapped = snapSpeechRate(anchor)
+                        sliderRate = snapped
+                        onSpeechRateChange(snapped)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            OnyxDialogDivider()
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onAutoPlayChange(!speechState.autoPlayAudio) }
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    text = "Reproduzir áudio automaticamente",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Switch(
+                    checked = speechState.autoPlayAudio,
+                    onCheckedChange = onAutoPlayChange,
+                )
             }
         }
 
@@ -883,6 +999,75 @@ private fun VoiceBottomSheet(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+    }
+}
+
+@Composable
+private fun SpeechRateAnchorLabels(
+    currentRate: Float,
+    onSelectAnchor: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val trackInsetPx = with(LocalDensity.current) { 10.dp.roundToPx() }
+    val labelShape = RoundedCornerShape(8.dp)
+
+    Layout(
+        modifier = modifier,
+        content = {
+            SPEECH_RATE_ANCHORS.forEach { anchor ->
+                val isSelected = isSpeechRateAnchor(currentRate, anchor)
+                Box(
+                    modifier = Modifier
+                        .clip(labelShape)
+                        .clickable { onSelectAnchor(anchor) }
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = formatSpeechRate(anchor),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val itemConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        val placeables = measurables.map { it.measure(itemConstraints) }
+        val layoutWidth = constraints.maxWidth
+        val layoutHeight = placeables.maxOfOrNull { it.height } ?: 0
+        val usableTrackWidth = (layoutWidth - 2 * trackInsetPx).coerceAtLeast(0)
+        val lastIndex = placeables.lastIndex.coerceAtLeast(1)
+
+        layout(layoutWidth, layoutHeight) {
+            placeables.forEachIndexed { index, placeable ->
+                val x = when (index) {
+                    0 -> 0
+                    placeables.lastIndex -> (layoutWidth - placeable.width).coerceAtLeast(0)
+                    else -> {
+                        val fraction = index.toFloat() / lastIndex.toFloat()
+                        val centerX = trackInsetPx + (usableTrackWidth * fraction).roundToInt()
+                        (centerX - placeable.width / 2).coerceIn(
+                            0,
+                            (layoutWidth - placeable.width).coerceAtLeast(0),
+                        )
+                    }
+                }
+                val y = (layoutHeight - placeable.height) / 2
+                placeable.placeRelative(x, y)
+            }
         }
     }
 }
@@ -1915,7 +2100,8 @@ private data class SpeechEngineState(
     val initializationFailed: Boolean = false,
     val voices: List<Voice> = emptyList(),
     val selectedVoiceName: String? = null,
-    val speechRate: Float = 1f,
+    val speechRate: Float = DEFAULT_SPEECH_RATE,
+    val autoPlayAudio: Boolean = false,
 )
 
 private fun studyLocale(language: String): Locale = when (language) {
@@ -2024,12 +2210,15 @@ private class SpeechEngineController(
     private var language = "en"
     private var availableVoices: List<Voice> = emptyList()
     private var selectedVoice: Voice? = null
-    private var speechRate = 1f
+    private var speechRate = DEFAULT_SPEECH_RATE
+    private var autoPlayAudio = false
     private val preferences = context.getSharedPreferences("flashlang_tts_preferences", Context.MODE_PRIVATE)
 
     fun initialize(language: String) {
         this.language = language
-        speechRate = preferences.getFloat(rateKey(), 1f)
+        speechRate = snapSpeechRate(preferences.getFloat(rateKey(), DEFAULT_SPEECH_RATE))
+        autoPlayAudio = preferences.getBoolean(autoPlayKey(), false)
+        publishReadyState()
         initializeEngine()
     }
 
@@ -2042,10 +2231,16 @@ private class SpeechEngineController(
     }
 
     fun setSpeechRate(rate: Float) {
-        if (rate !in listOf(0.75f, 1f, 1.25f)) return
-        speechRate = rate
-        preferences.edit().putFloat(rateKey(), rate).apply()
-        engine?.setSpeechRate(rate)
+        val snapped = snapSpeechRate(rate)
+        speechRate = snapped
+        preferences.edit().putFloat(rateKey(), snapped).apply()
+        engine?.setSpeechRate(snapped)
+        publishReadyState()
+    }
+
+    fun setAutoPlayAudio(enabled: Boolean) {
+        autoPlayAudio = enabled
+        preferences.edit().putBoolean(autoPlayKey(), enabled).apply()
         publishReadyState()
     }
 
@@ -2061,6 +2256,7 @@ private class SpeechEngineController(
     fun testVoice(voice: Voice) {
         val textToSpeech = engine ?: return
         val previousVoice = selectedVoice
+        textToSpeech.stop()
         textToSpeech.setVoice(voice)
         textToSpeech.setSpeechRate(speechRate)
         val sample = if (language == "es") "Hola, esta es una muestra de voz." else "Hello, this is a sample voice."
@@ -2117,7 +2313,13 @@ private class SpeechEngineController(
             } else {
                 candidate.shutdown()
                 if (engine === candidate) engine = null
-                onStateChanged(SpeechEngineState(initializationFailed = true))
+                onStateChanged(
+                    SpeechEngineState(
+                        initializationFailed = true,
+                        speechRate = speechRate,
+                        autoPlayAudio = autoPlayAudio,
+                    ),
+                )
             }
         }
 
@@ -2125,7 +2327,13 @@ private class SpeechEngineController(
             candidate = TextToSpeech(context, listener)
             engine = candidate
         } catch (_: Exception) {
-            onStateChanged(SpeechEngineState(initializationFailed = true))
+            onStateChanged(
+                SpeechEngineState(
+                    initializationFailed = true,
+                    speechRate = speechRate,
+                    autoPlayAudio = autoPlayAudio,
+                ),
+            )
         }
     }
 
@@ -2157,10 +2365,12 @@ private class SpeechEngineController(
                 voices = sortTtsVoices(availableVoices),
                 selectedVoiceName = selectedVoice?.name,
                 speechRate = speechRate,
+                autoPlayAudio = autoPlayAudio,
             ),
         )
     }
 
     private fun voiceKey() = "voice_$language"
     private fun rateKey() = "rate_$language"
+    private fun autoPlayKey() = "auto_play_audio"
 }
