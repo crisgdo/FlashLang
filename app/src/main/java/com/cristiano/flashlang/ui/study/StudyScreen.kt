@@ -6,6 +6,7 @@ import android.speech.tts.Voice
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -751,8 +752,7 @@ private fun VoiceBottomSheet(
     onDismiss: () -> Unit,
 ) {
     val onyx = MaterialTheme.onyxColors
-    val selectedVoiceIndex = speechState.voices.indexOfFirst { it.name == speechState.selectedVoiceName }
-    var showAllVoices by rememberSaveable { mutableStateOf(selectedVoiceIndex >= 8) }
+    var isVoiceListExpanded by rememberSaveable { mutableStateOf(false) }
     var sliderRate by remember { mutableFloatStateOf(snapSpeechRate(speechState.speechRate)) }
     LaunchedEffect(speechState.speechRate) {
         sliderRate = snapSpeechRate(speechState.speechRate)
@@ -773,8 +773,9 @@ private fun VoiceBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                    .animateContentSize()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (speechState.voices.isEmpty()) {
                     OnyxHairlineCard(
@@ -802,102 +803,98 @@ private fun VoiceBottomSheet(
                         }
                     }
                 } else {
-                    val displayedVoices = if (showAllVoices || speechState.voices.size <= 8) {
-                        speechState.voices
-                    } else {
-                        speechState.voices.take(8)
-                    }
-                    val remainingCount = speechState.voices.size - displayedVoices.size
+                    val pickerDisplay = buildVoicePickerDisplay(
+                        canonicalVoices = speechState.voices,
+                        selectedVoiceName = speechState.selectedVoiceName,
+                        nameSelector = { it.name },
+                        isOnlineSelector = { it.isNetworkConnectionRequired },
+                    )
+                    val showCollapsed = !isVoiceListExpanded && pickerDisplay.hiddenVoicesCount > 0
 
-                    val indexedDisplayedVoices = displayedVoices.mapIndexed { index, voice -> index to voice }
-                    val offlineVoices = indexedDisplayedVoices.filter { (_, voice) -> !voice.isNetworkConnectionRequired }
-                    val onlineVoices = indexedDisplayedVoices.filter { (_, voice) -> voice.isNetworkConnectionRequired }
-                    val voiceSections = buildList {
-                        if (offlineVoices.isNotEmpty()) add("VOZES OFFLINE" to offlineVoices)
-                        if (onlineVoices.isNotEmpty()) add("VOZES ONLINE" to onlineVoices)
-                    }
-
-                    voiceSections.forEach { (sectionTitle, sectionVoices) ->
+                    if (showCollapsed) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OnyxSectionEyebrow(
-                                title = sectionTitle,
-                                trailingText = sectionVoices.size.toString(),
-                            )
+                            OnyxSectionEyebrow(title = "VOZES")
                             OnyxHairlineCard(
                                 shape = RoundedCornerShape(14.dp),
                                 containerColor = onyx.canvas,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                sectionVoices.forEachIndexed { positionInSection, (globalIndex, voice) ->
-                                    val isSelected = voice.name == speechState.selectedVoiceName
-                                    val voiceTitle = formatVoiceDisplayTitle(voice.locale.toLanguageTag(), globalIndex)
-                                    val voiceSubtitle = formatVoiceTechnicalSubtitle(voice.name, voice.quality)
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { onSelectVoice(voice) }
-                                            .heightIn(min = 58.dp)
-                                            .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
-                                        OnyxRadioIndicator(selected = isSelected)
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                                        ) {
-                                            Text(
-                                                text = voiceTitle,
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    fontSize = 14.sp,
-                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                                ),
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Text(
-                                                text = voiceSubtitle,
-                                                style = MaterialTheme.typography.bodySmall.copy(
-                                                    fontSize = 12.sp,
-                                                    fontFeatureSettings = "tnum",
-                                                ),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = { onTestVoice(voice) },
-                                            modifier = Modifier.size(48.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
-                                                contentDescription = "Testar voz",
-                                                tint = if (isSelected) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                },
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        }
-                                    }
-                                    if (positionInSection < sectionVoices.lastIndex) {
+                                pickerDisplay.collapsedVoices.forEachIndexed { position, entry ->
+                                    val voice = entry.voice
+                                    VoiceOptionRow(
+                                        voice = voice,
+                                        canonicalIndex = entry.canonicalIndex,
+                                        subtitle = formatCollapsedVoiceSubtitle(
+                                            voiceName = voice.name,
+                                            quality = voice.quality,
+                                            isOnline = voice.isNetworkConnectionRequired,
+                                        ),
+                                        isSelected = voice.name == speechState.selectedVoiceName,
+                                        onSelect = { onSelectVoice(voice) },
+                                        onTest = { onTestVoice(voice) },
+                                    )
+                                    if (position < pickerDisplay.collapsedVoices.lastIndex) {
                                         OnyxHorizontalDivider(color = onyx.subtleRule)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        val voiceSections = buildList {
+                            if (pickerDisplay.expandedOfflineVoices.isNotEmpty()) {
+                                add("VOZES OFFLINE" to pickerDisplay.expandedOfflineVoices)
+                            }
+                            if (pickerDisplay.expandedOnlineVoices.isNotEmpty()) {
+                                add("VOZES ONLINE" to pickerDisplay.expandedOnlineVoices)
+                            }
+                        }
+
+                        voiceSections.forEach { (sectionTitle, sectionVoices) ->
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OnyxSectionEyebrow(
+                                    title = sectionTitle,
+                                    trailingText = sectionVoices.size.toString(),
+                                )
+                                OnyxHairlineCard(
+                                    shape = RoundedCornerShape(14.dp),
+                                    containerColor = onyx.canvas,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    sectionVoices.forEachIndexed { positionInSection, entry ->
+                                        val voice = entry.voice
+                                        VoiceOptionRow(
+                                            voice = voice,
+                                            canonicalIndex = entry.canonicalIndex,
+                                            subtitle = formatVoiceTechnicalSubtitle(
+                                                voiceName = voice.name,
+                                                quality = voice.quality,
+                                            ),
+                                            isSelected = voice.name == speechState.selectedVoiceName,
+                                            onSelect = { onSelectVoice(voice) },
+                                            onTest = { onTestVoice(voice) },
+                                        )
+                                        if (positionInSection < sectionVoices.lastIndex) {
+                                            OnyxHorizontalDivider(color = onyx.subtleRule)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
 
-                    if (remainingCount > 0) {
+                    formatVoiceExpandLabel(
+                        hiddenVoicesCount = pickerDisplay.hiddenVoicesCount,
+                        isExpanded = isVoiceListExpanded,
+                    )?.let { expandLabel ->
                         OnyxHairlinePillButton(
-                            text = "+ $remainingCount vozes",
-                            onClick = { showAllVoices = true },
+                            text = expandLabel,
+                            onClick = { isVoiceListExpanded = !isVoiceListExpanded },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -998,6 +995,69 @@ private fun VoiceBottomSheet(
                 text = "Fechar",
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun VoiceOptionRow(
+    voice: Voice,
+    canonicalIndex: Int,
+    subtitle: String,
+    isSelected: Boolean,
+    onSelect: () -> Unit,
+    onTest: () -> Unit,
+) {
+    val voiceTitle = formatVoiceDisplayTitle(voice.locale.toLanguageTag(), canonicalIndex)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onSelect)
+            .heightIn(min = 58.dp)
+            .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        OnyxRadioIndicator(selected = isSelected)
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = voiceTitle,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 14.sp,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 12.sp,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(
+            onClick = onTest,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
+                contentDescription = "Testar voz",
+                tint = if (isSelected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(20.dp),
             )
         }
     }
