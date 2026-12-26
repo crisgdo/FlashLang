@@ -19,36 +19,9 @@ O **FlashLang** transforma textos reais, músicas, diálogos ou temas de estudo 
 
 ## Capturas de tela
 
-<table align="center">
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/home.png" alt="Meus baralhos" width="230" /><br />
-      <sub><strong>Meus baralhos</strong></sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/study.png" alt="Tela de estudo" width="230" /><br />
-      <sub><strong>Tela de estudo</strong></sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/stats.png" alt="Estatísticas" width="230" /><br />
-      <sub><strong>Estatísticas</strong></sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/prompts.png" alt="Prompts" width="230" /><br />
-      <sub><strong>Prompts</strong></sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/text.png" alt="Gerador de prompt (Cloze)" width="230" /><br />
-      <sub><strong>Gerador de prompt (Cloze)</strong></sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/backup.png" alt="Backup e Google Drive" width="230" /><br />
-      <sub><strong>Backup e Google Drive</strong></sub>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/screenshots/flashlang-showcase.png" alt="FlashLang — Meus baralhos, Tela de estudo, Estatísticas, Prompts, Cards Cloze e Backup com Google Drive" width="100%" />
+</p>
 
 ## Interface (Onyx UI)
 
